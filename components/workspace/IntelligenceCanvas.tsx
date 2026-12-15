@@ -4,8 +4,14 @@ import dynamic from "next/dynamic";
 import type { AuditResult, Flag, Severity } from "@/lib/types";
 import DocViewer from "./DocViewer";
 
-const SpatialTitle3D = dynamic(() => import("../SpatialTitle3D"), { ssr: false, loading: () => <Pending label="Loading 3D inspector" /> });
-const LineageGraph = dynamic(() => import("./LineageGraph"), { ssr: false, loading: () => <Pending label="Loading lineage graph" /> });
+const SpatialTitle3D = dynamic(() => import("../SpatialTitle3D"), {
+  ssr: false,
+  loading: () => <Pending label="Loading 3D inspector" />,
+});
+const LineageGraph = dynamic(() => import("./LineageGraph"), {
+  ssr: false,
+  loading: () => <Pending label="Loading lineage graph" />,
+});
 
 export type CanvasTab = "docs" | "3d" | "graph" | "diff";
 
@@ -13,8 +19,18 @@ function Pending({ label }: { label: string }) {
   return <div className="flex h-full items-center justify-center font-mono text-xs text-faint">{label}</div>;
 }
 
-const STATUS: Record<Severity | "ok", string> = { critical: "text-critical", warn: "text-warn", info: "text-accent", ok: "text-clear" };
-const STATUS_LABEL: Record<Severity | "ok", string> = { critical: "Blocker", warn: "Verify", info: "Note", ok: "Pass" };
+const STATUS: Record<Severity | "ok", string> = {
+  critical: "text-critical",
+  warn: "text-warn",
+  info: "text-accent",
+  ok: "text-clear",
+};
+const STATUS_LABEL: Record<Severity | "ok", string> = {
+  critical: "Blocker",
+  warn: "Verify",
+  info: "Note",
+  ok: "Pass",
+};
 
 function DiffMatrix({ r }: { r: AuditResult }) {
   const inflation = r.flags.find((f) => f.code === "AREA_INFLATION");
@@ -123,6 +139,7 @@ export default function IntelligenceCanvas({
   setMode3d,
   active,
   onSelect,
+  lead,
 }: {
   result: AuditResult;
   tab: CanvasTab;
@@ -131,6 +148,8 @@ export default function IntelligenceCanvas({
   setMode3d: (m: "parcel" | "stack") => void;
   active: Flag | null;
   onSelect: (f: Flag) => void;
+  /** Rendered before the tabs, e.g. the sidebar toggle when the sidebar is closed. */
+  lead?: React.ReactNode;
 }) {
   const tabs: [CanvasTab, string][] = [
     ["docs", `Documents (${result.docs.length})`],
@@ -140,19 +159,22 @@ export default function IntelligenceCanvas({
   ];
   return (
     <div className="flex h-full flex-col">
-      <div role="tablist" className="flex items-center gap-6 overflow-x-auto border-b border-line px-6">
-        {tabs.map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            type="button"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`-mb-px shrink-0 border-b-2 py-3 text-[13px] transition-colors ${tab === id ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex items-center gap-3 border-b border-line px-4">
+        {lead}
+        <div role="tablist" className="no-scrollbar flex min-w-0 items-center gap-5 overflow-x-auto px-2">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`-mb-px shrink-0 border-b-2 py-3 text-[13px] transition-colors ${tab === id ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="relative min-h-0 flex-1">
         {tab === "docs" && <DocViewer result={result} active={active} onSelect={onSelect} />}
@@ -160,7 +182,13 @@ export default function IntelligenceCanvas({
           <>
             <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-line bg-surface p-0.5 text-[11px]">
               {(["parcel", "stack"] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setMode3d(m)} aria-pressed={mode3d === m} className={`rounded px-2 py-1 ${mode3d === m ? "bg-surface-2 text-ink" : "text-muted"}`}>
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode3d(m)}
+                  aria-pressed={mode3d === m}
+                  className={`rounded px-2 py-1 ${mode3d === m ? "bg-surface-2 text-ink" : "text-muted"}`}
+                >
                   {m === "parcel" ? "FMB parcel & encroachment" : "Exploded deed stack"}
                 </button>
               ))}
@@ -177,7 +205,11 @@ export default function IntelligenceCanvas({
           </>
         )}
         {tab === "graph" && <LineageGraph result={result} />}
-        {tab === "diff" && <div className="h-full overflow-y-auto"><DiffMatrix r={result} /></div>}
+        {tab === "diff" && (
+          <div className="h-full overflow-y-auto">
+            <DiffMatrix r={result} />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -223,7 +223,7 @@ export default function DocViewer({ result, active, onSelect }: { result: AuditR
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 border-b border-line px-6 py-3">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           {result.docs.map((d) => {
             const flagged = d.lines.some((l) => marks.has(l.id));
             return (

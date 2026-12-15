@@ -31,29 +31,33 @@ export default function TelemetryBar({ result, onDone, onRerun }: { result: Audi
   const current = state.findIndex((x) => x === "run");
 
   return (
-    <div className="flex items-center gap-4 border-b border-line bg-canvas px-5 py-2.5">
-      <ol className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+    <div>
+      <ol className="space-y-0.5">
         {runs.map((r, i) => (
-          <li key={r.id} className="flex shrink-0 items-center gap-2" title={`${r.name}: ${r.notes.join(" | ")}`}>
-            {i > 0 && <span className={`h-px w-6 ${state[i] === "idle" ? "bg-line" : "bg-clear"}`} aria-hidden />}
-            <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${state[i] === "done" ? "border-clear text-clear" : state[i] === "run" ? "border-accent text-accent" : "border-line text-faint"}`}>
+          <li key={r.id} className="relative flex items-center gap-2.5 py-1.5" title={`${r.name}: ${r.notes.join(" | ")}`}>
+            {i > 0 && <span className={`absolute -top-1.5 left-[9px] h-3 w-px ${state[i] === "idle" ? "bg-line" : "bg-clear"}`} aria-hidden />}
+            <span className={`flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border ${state[i] === "done" ? "border-clear text-clear" : state[i] === "run" ? "border-accent text-accent" : "border-line text-faint"}`}>
               {state[i] === "done" ? <Check size={11} /> : state[i] === "run" ? <Loader2 size={11} className="animate-spin" /> : <span className="text-[9px]">{i + 1}</span>}
             </span>
-            <span className={`text-[12px] ${state[i] === "idle" ? "text-faint" : "text-ink"}`}>{r.name.split(" & ")[0]}</span>
-            {state[i] === "done" && <span className="font-mono text-[10px] text-faint">{r.ms < 1 ? r.ms.toFixed(2) : r.ms.toFixed(0)} ms</span>}
+            <span className={`min-w-0 flex-1 truncate text-[12.5px] ${state[i] === "idle" ? "text-faint" : "text-ink"}`}>{r.name.split(" & ")[0]}</span>
+            {state[i] === "done" && <span className="shrink-0 font-mono text-[10px] text-faint">{r.ms < 1 ? r.ms.toFixed(1) : r.ms.toFixed(0)} ms</span>}
           </li>
         ))}
       </ol>
-      <motion.p key={current} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hidden max-w-[34ch] truncate font-mono text-[11px] text-muted xl:block" aria-live="polite">
-        {retrying && sc
-          ? <span className="text-warn">Field read at {Math.round(sc.before * 100)}%, re-reading a sharpened crop</span>
-          : current >= 0
-            ? `${runs[current].name}: working`
-            : `All five agents done | ${result.engine === "deterministic" ? "deterministic engine" : "Gemini + deterministic"}`}
-      </motion.p>
-      <button type="button" onClick={onRerun} className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-ink hover:border-ink">
-        <RotateCcw size={12} /> Re-run
-      </button>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <motion.p key={current} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 truncate text-[11px] text-muted" aria-live="polite">
+          {retrying && sc ? (
+            <span className="text-warn">Re-reading a {Math.round(sc.before * 100)}% field</span>
+          ) : current >= 0 ? (
+            "Working..."
+          ) : (
+            `Done | ${result.engine === "deterministic" ? "rules engine" : "Gemini + rules"}`
+          )}
+        </motion.p>
+        <button type="button" onClick={onRerun} className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted hover:text-ink">
+          <RotateCcw size={11} /> Re-run
+        </button>
+      </div>
     </div>
   );
 }

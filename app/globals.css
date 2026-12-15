@@ -155,3 +155,11 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Horizontal chip and tab rows scroll by trackpad or touch without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
