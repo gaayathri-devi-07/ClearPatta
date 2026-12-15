@@ -1,26 +1,157 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Warm Vellum (light) is the base; Obsidian Studio (dark) overrides. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #f7f4ec;
+  --grid: rgba(24, 24, 27, 0.065);
+  --surface: #fdfbf7;
+  --surface-2: #f0ece1;
+  --line: #dcd5c7;
+  --ink: #141417;
+  --muted: #5e5a52;
+  --faint: #8d877b;
+  --accent: #5b4b8a;
+  --accent-2: #9e4758;
+  --critical: #dc2626;
+  --warn: #d97706;
+  --clear: #059669;
+  --glass: rgba(253, 251, 247, 0.72);
+}
+
+.dark {
+  --canvas: #050505;
+  --grid: rgba(255, 255, 255, 0.045);
+  --surface: #0b0b0e;
+  --surface-2: #121217;
+  --line: #22222a;
+  --ink: #ededf0;
+  --muted: #a1a1ab;
+  --faint: #6b6b76;
+  --accent: #c4b5fd;
+  --accent-2: #ffd1dc;
+  --critical: #ef4444;
+  --warn: #f59e0b;
+  --clear: #10b981;
+  --glass: rgba(11, 11, 14, 0.72);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-critical: var(--critical);
+  --color-warn: var(--warn);
+  --color-clear: var(--clear);
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-playfair);
+  --font-mono: var(--font-jetbrains);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.arch-grid {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dot-field {
+  background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+.hairline {
+  border: 1px solid var(--line);
+}
+
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* dotted leader used by the ledger rows */
+.leader {
+  flex: 1;
+  border-bottom: 1px dotted var(--faint);
+  transform: translateY(-4px);
+  margin: 0 8px;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee {
+  animation: marquee 38s linear infinite;
+}
+
+@keyframes pulse-box {
+  0%, 100% { stroke-opacity: 1; fill-opacity: 0.14; }
+  50% { stroke-opacity: 0.35; fill-opacity: 0.04; }
+}
+.pulse-box {
+  animation: pulse-box 1.1s ease-in-out infinite;
+}
+
+@keyframes scanbeam {
+  0% { top: 0%; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+.scanbeam {
+  animation: scanbeam 2.4s ease-in-out infinite;
+}
+
+/* xyflow theme bridge */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-node-background-color: var(--surface);
+  --xy-node-border: 1px solid var(--line);
+  --xy-node-color: var(--ink);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+  --xy-edge-label-background-color: var(--surface);
+  --xy-edge-label-color: var(--ink);
+}
+
+@keyframes dash {
+  to { stroke-dashoffset: -20; }
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--canvas);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
