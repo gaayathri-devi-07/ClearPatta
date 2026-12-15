@@ -38,7 +38,12 @@ export default function LineageGraph({ result }: { result: AuditResult }) {
       const col = depth.get(p.id)!;
       const row = rows.get(col) ?? 0;
       rows.set(col, row + 1);
-      return { id: p.id, type: "person", position: { x: col * 250, y: row * 110 }, data: { p, current: p.holdingAcres > 0 } };
+      return {
+        id: p.id,
+        type: "person",
+        position: { x: col * 300, y: row * 130 },
+        data: { p, current: p.holdingAcres > 0 },
+      };
     });
     const edges: Edge[] = result.graph.edges.map((e) => {
       const color = e.broken ? pal.critical : e.type === "DRAFT_SALE" ? pal.warn : pal.accent;
@@ -46,19 +51,27 @@ export default function LineageGraph({ result }: { result: AuditResult }) {
         id: e.id,
         source: e.source,
         target: e.target,
-        label: e.label,
         animated: e.broken,
-        style: { stroke: color, strokeWidth: e.broken ? 1.8 : 1.3, strokeDasharray: e.broken || e.type === "DRAFT_SALE" ? "6 4" : undefined },
-        labelStyle: { fontFamily: "var(--font-jetbrains)", fontSize: 9, fill: e.broken ? pal.critical : pal.ink },
-        labelBgStyle: { fill: pal.surface },
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+        style: {
+          stroke: color,
+          strokeWidth: e.broken ? 1.8 : 1.3,
+          strokeDasharray: e.broken || e.type === "DRAFT_SALE" ? "6 4" : undefined,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color,
+          width: 16,
+          height: 16,
+        },
       };
     });
     return { nodes, edges };
   }, [result, pal]);
 
   if (!nodes.length)
-    return <p className="p-6 text-sm text-muted">No ownership transfers were found in these pages. Add the EC or the parent deeds to build the 30-year chain.</p>;
+    return (
+      <p className="p-6 text-sm text-muted">No ownership transfers were found in these pages. Add the EC or the parent deeds to build the 30-year chain.</p>
+    );
 
   return (
     <ReactFlow
@@ -74,6 +87,17 @@ export default function LineageGraph({ result }: { result: AuditResult }) {
     >
       <Background variant={BackgroundVariant.Lines} gap={24} color={pal.dark ? "rgba(255,255,255,0.045)" : "rgba(24,24,27,0.065)"} />
       <Controls showInteractive={false} />
+      <div className="glass absolute left-3 top-3 z-10 flex flex-wrap gap-x-4 gap-y-1 rounded-md border border-line px-3 py-2 text-[11px] text-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-px w-5 bg-accent" /> Registered transfer
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-5 border-t border-dashed border-warn" /> Pending sale
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-5 border-t border-dashed border-critical" /> Missing link
+        </span>
+      </div>
     </ReactFlow>
   );
 }
