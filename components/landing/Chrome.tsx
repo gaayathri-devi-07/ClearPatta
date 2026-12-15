@@ -49,21 +49,38 @@ export function Loader() {
   );
 }
 
-const TICKER = [
-  "Patta and Chitta, Tamil Nadu",
-  "RTC Pahani, Karnataka",
-  "7/12 Satbara, Maharashtra",
-  "Khatauni, Uttar Pradesh",
-  "Bhu-Aadhaar ULPIN parcel ID",
-  "30-year Encumbrance Certificate",
-  "FMB sketch",
-  "Legal-heir certificate",
-  "Rs.100 stamp-paper loan agreements",
-];
-
+/** Shown at the top of the page; past the hero it hides until the pointer nears the top edge (or the reader scrolls up on touch). */
 export function Nav() {
+  const [atTop, setAtTop] = useState(true);
+  const [near, setNear] = useState(false);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setAtTop(y < 40);
+      if (touch) setNear(y < lastY);
+      lastY = y;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") setNear((n) => (n ? e.clientY < 110 : e.clientY < 56));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, []);
+  const show = atTop || near || focused;
   return (
-    <header className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
+    <header
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      className={`fixed inset-x-0 top-4 z-50 flex justify-center px-4 transition-all duration-300 ${show ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-[140%] opacity-0"}`}
+    >
       <div className="glass hairline w-full max-w-3xl overflow-hidden rounded-xl">
         <nav aria-label="Primary" className="flex items-center gap-1 px-3 py-2 text-sm">
           <Link href="/" className="mr-2 font-serif text-lg tracking-tight">
@@ -88,13 +105,6 @@ export function Nav() {
             </Link>
           </div>
         </nav>
-        <div className="border-t border-line py-1 font-mono text-[10px] text-faint">
-          <div className="marquee flex w-max gap-8 whitespace-nowrap">
-            {[...TICKER, ...TICKER].map((t, i) => (
-              <span key={i}>{t}</span>
-            ))}
-          </div>
-        </div>
       </div>
     </header>
   );

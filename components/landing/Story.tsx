@@ -152,7 +152,7 @@ function RouteMap({ progress }: { progress: MotionValue<number> }) {
   const x = useTransform(seg, (s) => pts[Math.floor(s)][0] + (pts[Math.floor(s) + 1][0] - pts[Math.floor(s)][0]) * (s % 1));
   const y = useTransform(seg, (s) => pts[Math.floor(s)][1] + (pts[Math.floor(s) + 1][1] - pts[Math.floor(s)][1]) * (s % 1));
   return (
-    <svg viewBox="0 0 660 380" className="max-h-[30vh] w-full" role="img" aria-label="Route between government offices, drawn like a survey sketch">
+    <svg viewBox="0 0 700 390" className="h-auto max-h-[42vh] w-full overflow-visible" role="img" aria-label="Route between government offices, drawn like a survey sketch">
       <path d={d} fill="none" stroke="var(--line)" strokeWidth="1" strokeDasharray="2 6" />
       <motion.path d={d} fill="none" stroke="var(--accent-2)" strokeWidth="1.4" style={{ pathLength: progress }} />
       {Object.entries(OFFICES).map(([name, [ox, oy]]) => (
@@ -164,7 +164,7 @@ function RouteMap({ progress }: { progress: MotionValue<number> }) {
         </g>
       ))}
       <motion.circle r="6" fill="var(--accent-2)" style={{ cx: x, cy: y }} />
-      <text x="620" y="360" className="font-mono" fontSize="10" fill="var(--faint)" textAnchor="end">
+      <text x="690" y="385" className="font-mono" fontSize="10" fill="var(--faint)" textAnchor="end">
         Not to scale
       </text>
     </svg>
@@ -183,26 +183,28 @@ export function OldWay() {
   return (
     <section id="journey" ref={ref} className="relative h-[480vh]">
       <div className="sticky top-0 flex h-screen items-center overflow-hidden">
-        <div className="mx-auto grid w-full max-w-7xl gap-10 px-6 pt-20 md:grid-cols-[1fr_1.05fr] md:px-10">
-          <div>
-            <p className="text-sm text-muted">Arun is buying 0.85 acres in Thandalam, Survey 108/2A. This is how verification works today.</p>
-            <h2 className="mt-4 font-serif text-[clamp(2rem,4vw,3.4rem)] leading-[1.02]">The paperwork alone takes weeks. Every single purchase.</h2>
-            <div className="mt-8 flex items-end gap-8">
-              <div>
-                <p className="font-serif text-[clamp(4rem,10vw,8.5rem)] leading-none tabular-nums">
-                  <Rolling value={day} />
-                </p>
-                <p className="mt-2 text-xs text-muted">days spent</p>
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-6 py-10 md:grid-cols-[1fr_1fr] md:px-10">
+          <div className="min-w-0">
+            <p className="max-w-md text-sm leading-relaxed text-muted">Arun is buying 0.85 acres in Thandalam, Survey 108/2A. This is how verification works today.</p>
+            <h2 className="mt-4 font-serif text-[clamp(1.9rem,3.2vw,2.9rem)] leading-[1.05]">The paperwork alone takes weeks. Every single purchase.</h2>
+            <div className="mt-8 grid items-center gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
+              <div className="flex items-end gap-8 lg:flex-col lg:items-start lg:gap-5">
+                <div>
+                  <p className="font-serif text-[clamp(3.5rem,7vw,6rem)] leading-none tabular-nums">
+                    <Rolling value={day} />
+                  </p>
+                  <p className="mt-2 text-xs text-muted">days spent</p>
+                </div>
+                <div>
+                  <p className="font-serif text-[clamp(1.6rem,2.6vw,2.4rem)] italic leading-none tabular-nums text-accent-2">
+                    <Rolling value={cost} format={inr} />
+                  </p>
+                  <p className="mt-2 text-xs text-muted">fees, lost wages and travel</p>
+                </div>
               </div>
-              <div>
-                <p className="font-serif text-[clamp(1.8rem,3.4vw,3rem)] italic leading-none tabular-nums text-accent-2">
-                  <Rolling value={cost} format={inr} />
-                </p>
-                <p className="mt-2 text-xs text-muted">fees, lost wages and travel</p>
+              <div className="hidden min-w-0 md:block">
+                <RouteMap progress={scrollYProgress} />
               </div>
-            </div>
-            <div className="mt-6 hidden md:block">
-              <RouteMap progress={scrollYProgress} />
             </div>
           </div>
 
@@ -256,7 +258,7 @@ export function NewWay() {
   return (
     <section id="clearpatta" ref={ref} className="relative h-[380vh]">
       <div className="arch-grid sticky top-0 flex h-screen items-center overflow-hidden">
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-6 pt-20 md:grid-cols-[1fr_auto_1fr] md:px-10">
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-6 py-10 md:grid-cols-[1fr_auto_1fr] md:px-10">
           <div>
             <p className="text-sm text-muted">Same plot, same documents, from Arun&apos;s phone.</p>
             <h2 className="mt-4 font-serif text-[clamp(2rem,4vw,3.4rem)] leading-[1.02]">Five agents do the rounds instead of him.</h2>
@@ -267,7 +269,7 @@ export function NewWay() {
           </div>
 
           {/* phone */}
-          <div className="relative mx-auto h-[560px] w-[290px] rounded-[38px] border border-line bg-surface p-3 shadow-[0_40px_80px_-40px_rgba(0,0,0,0.5)]">
+          <div className="relative mx-auto h-[min(560px,80vh)] w-[290px] rounded-[38px] border border-line bg-surface p-3 shadow-[0_40px_80px_-40px_rgba(0,0,0,0.5)]">
             <div className="flex h-full flex-col overflow-hidden rounded-[28px] border border-line bg-canvas">
               <div className="flex items-center justify-between border-b border-line px-4 py-3 text-[11px]">
                 <span className="font-serif text-sm">
