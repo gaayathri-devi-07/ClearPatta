@@ -310,10 +310,10 @@ const scenario3: CaseFile = {
 
 export const SCENARIOS: CaseFile[] = [scenario1, scenario2, scenario3];
 
-export const SCENARIO_PILLS: { id: string; label: string; tone: "critical" | "warn" | "clear" }[] = [
-  { id: "s1", label: "Trap #1: GPA Loan + Temple Land", tone: "critical" },
-  { id: "s2", label: "Trap #2: Co-Heir + Mutation Gap", tone: "warn" },
-  { id: "s3", label: "Verified #3: Clean 30-Yr Title", tone: "clear" },
+export const SCENARIO_PILLS: { id: string; label: string; short: string; tone: "critical" | "warn" | "clear" }[] = [
+  { id: "s1", label: "Trap #1: GPA Loan + Temple Land", short: "Loan + temple land", tone: "critical" },
+  { id: "s2", label: "Trap #2: Co-Heir + Mutation Gap", short: "Co-heir gap", tone: "warn" },
+  { id: "s3", label: "Verified #3: Clean 30-Yr Title", short: "Clean title", tone: "clear" },
 ];
 
 export function getScenario(id: string): CaseFile | undefined {
