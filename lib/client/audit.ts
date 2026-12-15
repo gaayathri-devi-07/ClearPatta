@@ -18,7 +18,9 @@ export async function auditScenario(id: string): Promise<AuditResult> {
   } catch {
     // offline: fall through to local engine
   }
-  return runAudit(getScenario(id)!);
+  const local = getScenario(id);
+  if (!local) throw new Error(`Unknown scenario: ${id}`);
+  return runAudit(local);
 }
 
 const MAX_SIDE = 2000;
