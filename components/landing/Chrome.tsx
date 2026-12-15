@@ -4,10 +4,14 @@ import Lenis from "lenis";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { nav } from "@/lib/client/nav";
 import { ThemeToggle } from "../ThemeToggle";
 
 export function SmoothScroll() {
   const reduce = useReducedMotion();
+  useEffect(() => {
+    nav.landingSeen = true;
+  }, []);
   useEffect(() => {
     if (reduce) return;
     const lenis = new Lenis({ autoRaf: true, lerp: 0.09 });
@@ -16,18 +20,26 @@ export function SmoothScroll() {
   return null;
 }
 
-/** Split-panel opening: vellum and obsidian halves part to reveal the page. */
+// Module state survives client-side navigation but resets on a full reload.
+let introPlayed = false;
+
+/** Split-panel opening, played on page load only, so coming back from the auditor does not replay the intro. */
 export function Loader() {
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(introPlayed);
   const [n, setN] = useState(0);
   useEffect(() => {
+    if (introPlayed) return;
     const t0 = performance.now();
     let raf = 0;
     const tick = () => {
       const k = Math.min(1, (performance.now() - t0) / 900);
       setN(Math.round(k * 100));
       if (k < 1) raf = requestAnimationFrame(tick);
-      else setTimeout(() => setDone(true), 150);
+      else
+        setTimeout(() => {
+          introPlayed = true;
+          setDone(true);
+        }, 150);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -90,8 +102,6 @@ export function Nav() {
             {[
               ["#journey", "The old way"],
               ["#clearpatta", "With ClearPatta"],
-              ["#savings", "Savings"],
-              ["#agents", "How it works"],
             ].map(([h, l]) => (
               <a key={h} href={h} className="rounded-md px-2.5 py-1 transition-colors hover:bg-surface-2 hover:text-ink">
                 {l}
