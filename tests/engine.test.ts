@@ -3,6 +3,7 @@ import { runAudit } from "../lib/agents/orchestrator";
 import { effectiveAnnualRate, extractLoanTerms, maskPII, textToDoc } from "../lib/engine/extract";
 import { nameSimilarity, sameName } from "../lib/engine/fuzzy";
 import { sha256 } from "../lib/engine/sha256";
+import { pcmToWav } from "../lib/engine/wav";
 import { getScenario } from "../lib/mockScenarios";
 import type { CaseFile } from "../lib/types";
 
@@ -133,5 +134,18 @@ describe("voice counselor", () => {
     expect(r.voice.map((v) => v.bcp47)).toEqual(["ta-IN", "te-IN", "kn-IN", "hi-IN"]);
     for (const v of r.voice) expect(v.script).toContain("18");
     expect(r.voice[0].script).toContain("42/3B");
+  });
+});
+
+describe("pcmToWav", () => {
+  it("writes a 44-byte PCM header around the samples", () => {
+    const wav = pcmToWav(new Uint8Array([1, 2, 3, 4]), 24000);
+    const v = new DataView(wav.buffer);
+    expect(wav.length).toBe(48);
+    expect(String.fromCharCode(...wav.slice(0, 4))).toBe("RIFF");
+    expect(String.fromCharCode(...wav.slice(8, 12))).toBe("WAVE");
+    expect(v.getUint32(24, true)).toBe(24000);
+    expect(v.getUint32(40, true)).toBe(4);
+    expect([...wav.slice(44)]).toEqual([1, 2, 3, 4]);
   });
 });

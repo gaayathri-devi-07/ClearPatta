@@ -19,7 +19,7 @@ It works with no API key and no internet:
 
 Optional: copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` to read handwritten and Indic documents with Gemini (structured JSON output, with a second pass over contrast-enhanced crops for weak fields). The key stays on the server.
 
-For the voice counselor, present in Microsoft Edge: it ships Tamil, Telugu, Kannada and Hindi voices. In browsers without them the transcript plays silently and the app says so.
+Voice counselor: when the browser has a voice for the chosen language (Edge ships Tamil, Telugu, Kannada and Hindi), it speaks locally. Otherwise, with `GEMINI_API_KEY` set, `/api/voice` generates the audio with Gemini text-to-speech. Without either, it reads the English translation aloud and says so.
 
 Other commands:
 

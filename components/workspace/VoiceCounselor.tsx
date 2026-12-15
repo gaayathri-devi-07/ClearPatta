@@ -21,36 +21,60 @@ function pickVoice(bcp47: string): SpeechSynthesisVoice | null {
   return vs.find((v) => norm(v.lang) === norm(bcp47)) ?? vs.find((v) => norm(v.lang).startsWith(bcp47.slice(0, 2))) ?? null;
 }
 
+// Server-made clips keyed by language + script, kept for the page's lifetime.
+const clips = new Map<string, Promise<string | null>>();
+
+function fetchClip(lang: string, text: string): Promise<string | null> {
+  const key = `${lang}\n${text}`;
+  if (!clips.has(key)) {
+    const p = fetch("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang, text }) })
+      .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
+      .catch(() => null);
+    // Forget failures so a later attempt can retry.
+    p.then((url) => url || clips.delete(key));
+    clips.set(key, p);
+  }
+  return clips.get(key)!;
+}
+
 /**
- * Speaks the brief sentence by sentence (long single utterances get cut off in Chrome).
- * Without an installed voice for the language it still walks the transcript, and says so.
+ * Speaks the brief in the chosen language: the browser's own voice when it has one,
+ * else a Gemini text-to-speech clip from /api/voice, else the English translation.
  */
 export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
   const [lang, setLang] = useState<Lang>("ta");
   const [idx, setIdx] = useState(-1);
   const [playing, setPlaying] = useState(false);
+  const [mode, setMode] = useState<"native" | "server" | "loading" | "english" | "silent">("native");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
   const gen = useRef(0);
   const known = useSyncExternalStore(subscribeVoices, voicesKey, () => "");
   const brief = briefs.find((b) => b.lang === lang) ?? briefs[0];
   const sentences = useMemo(() => split(brief.script), [brief.script]);
   const glossSentences = useMemo(() => split(brief.gloss), [brief.gloss]);
   const voice = useMemo(() => (known !== null ? pickVoice(brief.bcp47) : null), [brief.bcp47, known]);
-  // Chrome ships no Tamil, Telugu or Kannada voice: read the English translation aloud instead of going silent.
-  const fallback = useMemo(() => (!voice && known !== null ? pickVoice("en-IN") : null), [voice, known]);
-  const speaker = voice ?? fallback;
+  const english = useMemo(() => (!voice && known !== null ? pickVoice("en-IN") : null), [voice, known]);
+  // Sentence start offsets as a fraction of the script, to follow server audio.
+  const starts = useMemo(() => {
+    const total = sentences.reduce((n, x) => n + x.length, 0) || 1;
+    return sentences.map((_, i) => sentences.slice(0, i).reduce((n, x) => n + x.length, 0) / total);
+  }, [sentences]);
 
   const stop = () => {
     gen.current++;
     if (timer.current) clearTimeout(timer.current);
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    audio.current?.pause();
+    audio.current = null;
     setPlaying(false);
     setIdx(-1);
   };
 
   useEffect(() => stop, []);
 
-  const speakFrom = (i: number, g: number) => {
+  // Browser speech, one sentence at a time (long utterances get cut off in Chrome).
+  const speakFrom = (i: number, g: number, useEnglish: boolean) => {
     if (g !== gen.current) return;
     if (i >= sentences.length) {
       setPlaying(false);
@@ -58,28 +82,35 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
       return;
     }
     setIdx(i);
-    const text = voice ? sentences[i] : glossSentences[i];
+    const speaker = useEnglish ? english : voice;
+    const text = useEnglish ? glossSentences[i] : sentences[i];
     if (speaker && text) {
       const u = new SpeechSynthesisUtterance(text);
       u.voice = speaker;
       u.lang = speaker.lang;
       u.rate = 0.92;
-      u.onend = () => speakFrom(i + 1, g);
-      u.onerror = () => speakFrom(i + 1, g);
+      u.onend = () => speakFrom(i + 1, g, useEnglish);
+      u.onerror = () => speakFrom(i + 1, g, useEnglish);
       speechSynthesis.speak(u);
     } else {
-      timer.current = setTimeout(() => speakFrom(i + 1, g), 450 + sentences[i].length * 55);
+      timer.current = setTimeout(() => speakFrom(i + 1, g, useEnglish), 450 + sentences[i].length * 55);
     }
   };
 
-  const play = () => {
+  const play = async () => {
     if (playing) {
-      if (speaker) speechSynthesis.pause();
+      if (audio.current) audio.current.pause();
+      else if (typeof speechSynthesis !== "undefined" && speechSynthesis.speaking) speechSynthesis.pause();
       else if (timer.current) clearTimeout(timer.current);
       setPlaying(false);
       return;
     }
-    if (speaker && speechSynthesis.paused) {
+    if (audio.current) {
+      void audio.current.play();
+      setPlaying(true);
+      return;
+    }
+    if (typeof speechSynthesis !== "undefined" && speechSynthesis.paused) {
       speechSynthesis.resume();
       setPlaying(true);
       return;
@@ -87,7 +118,36 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
     const g = ++gen.current;
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     setPlaying(true);
-    speakFrom(idx >= 0 ? idx : 0, g);
+    if (voice) {
+      setMode("native");
+      speakFrom(idx >= 0 ? idx : 0, g, false);
+      return;
+    }
+    setMode("loading");
+    const url = await fetchClip(brief.lang, brief.script);
+    if (g !== gen.current) return;
+    if (url) {
+      const a = new Audio(url);
+      audio.current = a;
+      a.ontimeupdate = () => {
+        if (!a.duration) return;
+        const f = a.currentTime / a.duration;
+        let i = 0;
+        while (i + 1 < starts.length && starts[i + 1] <= f) i++;
+        setIdx(i);
+      };
+      a.onended = () => {
+        audio.current = null;
+        setPlaying(false);
+        setIdx(-1);
+      };
+      setMode("server");
+      setIdx(0);
+      void a.play();
+      return;
+    }
+    setMode(english ? "english" : "silent");
+    speakFrom(0, g, true);
   };
 
   return (
@@ -103,6 +163,7 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
               aria-checked={lang === l.lang}
               onClick={() => {
                 stop();
+                setMode("native");
                 setLang(l.lang);
               }}
               className={`rounded px-1.5 py-0.5 text-[11px] ${lang === l.lang ? "bg-ink text-canvas" : "text-muted hover:text-ink"}`}
@@ -138,14 +199,15 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
           {idx >= 0 ? idx + 1 : 0}/{sentences.length}
         </span>
       </div>
-      {!voice && (
+      {!voice && mode !== "native" && mode !== "server" && (
         <p className="mt-2 text-[11px] text-warn">
-          {fallback
-            ? `This browser has no ${brief.label} voice, so you will hear the English translation. Open in Microsoft Edge to hear ${brief.label}.`
-            : `This browser has no ${brief.label} voice, so the transcript plays silently. Microsoft Edge includes Tamil, Telugu, Kannada and Hindi voices.`}
+          {mode === "loading"
+            ? `Preparing ${brief.label} audio...`
+            : mode === "english"
+              ? `${brief.label} audio is not available right now, so you are hearing the English translation.`
+              : `${brief.label} audio is not available right now, so the transcript plays silently.`}
         </p>
       )}
-
       <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-md border border-line bg-surface-2 p-3 text-[13px] leading-relaxed" lang={brief.bcp47}>
         {sentences.map((s, i) => (
           <p key={i} className={`transition-colors ${i === idx ? "text-ink" : idx >= 0 ? "text-faint" : "text-muted"}`}>
