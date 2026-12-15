@@ -104,7 +104,7 @@ export default function Workspace({ initial }: { initial: string }) {
       <aside
         id="workspace-sidebar"
         aria-label="Cases and audit run"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-surface transition-[margin,transform] duration-300 lg:static lg:z-auto ${sideOpen ? "translate-x-0 lg:ml-0" : "-translate-x-full lg:-ml-72 lg:translate-x-0"}`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-canvas transition-[margin,transform] duration-300 lg:static lg:z-auto ${sideOpen ? "translate-x-0 lg:ml-0" : "-translate-x-full lg:-ml-72 lg:translate-x-0"}`}
         inert={!sideOpen}
       >
         <div className="flex items-center gap-2 px-4 py-4">

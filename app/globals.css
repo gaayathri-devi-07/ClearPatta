@@ -163,3 +163,12 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Thin, theme-coloured scrollbars everywhere (no arrow buttons); the thumb darkens on hover. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+*:hover {
+  scrollbar-color: color-mix(in srgb, var(--muted) 75%, transparent) transparent;
+}

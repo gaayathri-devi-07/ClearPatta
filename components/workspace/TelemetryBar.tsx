@@ -39,7 +39,7 @@ export default function TelemetryBar({ result, onDone, onRerun }: { result: Audi
             <span className={`flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border ${state[i] === "done" ? "border-clear text-clear" : state[i] === "run" ? "border-accent text-accent" : "border-line text-faint"}`}>
               {state[i] === "done" ? <Check size={11} /> : state[i] === "run" ? <Loader2 size={11} className="animate-spin" /> : <span className="text-[9px]">{i + 1}</span>}
             </span>
-            <span className={`min-w-0 flex-1 truncate text-[12.5px] ${state[i] === "idle" ? "text-faint" : "text-ink"}`}>{r.name.split(" & ")[0]}</span>
+            <span className={`min-w-0 flex-1 truncate text-[12.5px] ${state[i] === "idle" ? "text-faint" : "text-ink"}`}>{r.name.split(" & ")[0].replace("Vernacular ", "")}</span>
             {state[i] === "done" && <span className="shrink-0 font-mono text-[10px] text-faint">{r.ms < 1 ? r.ms.toFixed(1) : r.ms.toFixed(0)} ms</span>}
           </li>
         ))}
