@@ -82,15 +82,15 @@ export function Vortex() {
   const fade = useTransform(scrollYProgress, [0.42, 0.58], [1, 0]);
   const reveal = useTransform(scrollYProgress, [0.6, 0.78], [0, 1]);
   return (
-    <section ref={ref} className="relative h-[260vh] bg-[#050505] text-[#EDEDF0]" aria-label="Thirty years of paper">
-      <div className="dot-field sticky top-0 flex h-screen items-center justify-center overflow-hidden" style={{ ["--grid" as string]: "rgba(255,255,255,0.07)" }}>
+    <section ref={ref} className="relative h-[260vh] bg-canvas text-ink" aria-label="Thirty years of paper">
+      <div className="dot-field sticky top-0 flex h-screen items-center justify-center overflow-hidden">
         <motion.svg style={{ scale, opacity: fade }} viewBox="-500 -500 1000 1000" className="h-[110vmin] w-[110vmin]" aria-hidden>
           {RINGS.map((t, i) => {
             const r = 90 + i * 75;
             return (
               <g key={i} style={{ animation: `spin ${60 + i * 25}s linear infinite ${i % 2 ? "reverse" : ""}`, transformOrigin: "0 0" }}>
                 <path id={`ring${i}`} d={`M ${-r},0 a ${r},${r} 0 1,1 ${2 * r},0 a ${r},${r} 0 1,1 ${-2 * r},0`} fill="none" />
-                <text className="font-mono" fontSize={16 + i * 2} fill={i === 4 ? "#FFD1DC" : "#C4B5FD"} opacity={0.55 + i * 0.08} letterSpacing="2">
+                <text className="font-mono" fontSize={16 + i * 2} fill={i === 4 ? "var(--accent-2)" : "var(--accent)"} opacity={0.55 + i * 0.08} letterSpacing="2">
                   <textPath href={`#ring${i}`}>{t.repeat(Math.ceil((2 * Math.PI * r) / (t.length * (9 + i))))}</textPath>
                 </text>
               </g>
@@ -101,12 +101,12 @@ export function Vortex() {
           <p className="font-serif text-3xl leading-tight md:text-4xl">
             Thirty years of paper.
             <br />
-            <span className="italic text-[#C4B5FD]">Nine offices.</span> One plot.
+            <span className="italic text-accent">Nine offices.</span> One plot.
           </p>
         </motion.div>
         <motion.div style={{ opacity: reveal }} className="absolute max-w-xl px-6 text-center">
           <p className="font-serif text-4xl leading-tight md:text-5xl">A clean-looking Patta proves nothing on its own.</p>
-          <p className="mt-5 text-sm leading-relaxed text-[#a1a1ab]">
+          <p className="mt-5 text-sm leading-relaxed text-muted">
             Two thirds of pending civil cases in India are land disputes. Most begin with a buyer who checked one record and trusted the rest.
           </p>
         </motion.div>
@@ -318,48 +318,6 @@ export function NewWay() {
               </div>
             ))}
           </dl>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------- savings */
-
-export function Savings() {
-  const rows = [
-    { k: "Time to a verdict", old: "21 days", now: "4 minutes", ratio: 4 / (21 * 24 * 60) },
-    { k: "Cost", old: inr(OLD_TOTAL), now: "Rs. 299", ratio: 299 / OLD_TOTAL },
-    { k: "Office visits", old: "9", now: "0", ratio: 0 },
-  ];
-  return (
-    <section id="savings" className="border-y border-line bg-surface py-28">
-      <div className="mx-auto max-w-6xl px-6 md:px-10">
-        <h2 className="max-w-2xl font-serif text-[clamp(2rem,4vw,3.4rem)] leading-[1.05]">What Arun keeps.</h2>
-        <p className="mt-6 font-serif text-[clamp(3.5rem,9vw,8rem)] italic leading-none text-clear">{inr(OLD_TOTAL - 299)}</p>
-        <p className="mt-3 max-w-md text-sm text-muted">and three weeks of work, on a single plot purchase. For a borrower facing a stamp-paper loan, what is saved is the land itself.</p>
-        <div className="mt-14 space-y-8">
-          {rows.map((r) => (
-            <div key={r.k} className="grid items-center gap-3 md:grid-cols-[180px_1fr]">
-              <p className="text-sm text-muted">{r.k}</p>
-              <div className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <motion.div initial={{ width: 0 }} whileInView={{ width: "100%" }} viewport={{ once: true }} transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }} className="h-2 max-w-[70%] bg-faint/50" />
-                  <span className="whitespace-nowrap font-mono text-xs text-muted">Today: {r.old}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    whileInView={{ width: `${Math.max(0.6, r.ratio * 70)}%` }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 1.2, delay: 0.3 }}
-                    className="h-2 bg-clear"
-                  />
-                  <span className="whitespace-nowrap font-mono text-xs">ClearPatta: {r.now}</span>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
       </div>
     </section>

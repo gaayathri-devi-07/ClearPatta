@@ -1,6 +1,6 @@
 import { Loader, Nav, SmoothScroll } from "@/components/landing/Chrome";
-import { Agents, Closing, Compare, Traps } from "@/components/landing/Sections";
-import { Hero, NewWay, OldWay, Savings, Vortex } from "@/components/landing/Story";
+import { Closing } from "@/components/landing/Sections";
+import { Hero, NewWay, OldWay, Vortex } from "@/components/landing/Story";
 
 export default function Home() {
   return (
@@ -13,10 +13,6 @@ export default function Home() {
         <Vortex />
         <OldWay />
         <NewWay />
-        <Savings />
-        <Traps />
-        <Agents />
-        <Compare />
       </main>
       <Closing />
     </>
