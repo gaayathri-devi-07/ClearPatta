@@ -44,3 +44,5 @@ next-env.d.ts
 
 # on-device OCR assets (copied from node_modules)
 /public/ocr
+
+.vercel
