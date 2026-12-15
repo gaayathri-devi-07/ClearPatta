@@ -2,7 +2,7 @@
 
 import { Edges, Line } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 /** World units per metre. */
@@ -119,13 +119,75 @@ export function Slab({
 
 /** Lineage fibre between two slabs; dashed and broken mid-way when the link fails. */
 export function Fiber({ from, to, color, broken }: { from: [number, number, number]; to: [number, number, number]; color: string; broken?: boolean }) {
-  const mid: [number, number, number] = [(from[0] + to[0]) / 2 + 0.6, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
-  const pts = useMemo(() => new THREE.QuadraticBezierCurve3(new THREE.Vector3(...from), new THREE.Vector3(...mid), new THREE.Vector3(...to)).getPoints(24), [from, mid, to]);
+  const [a, b, c] = from;
+  const [d, e, f] = to;
+  const pts = useMemo(
+    () => new THREE.QuadraticBezierCurve3(new THREE.Vector3(a, b, c), new THREE.Vector3((a + d) / 2 + 0.6, (b + e) / 2, (c + f) / 2), new THREE.Vector3(d, e, f)).getPoints(24),
+    [a, b, c, d, e, f],
+  );
   if (!broken) return <Line points={pts} color={color} lineWidth={1.6} />;
   return (
     <>
       <Line points={pts.slice(0, 10)} color={color} lineWidth={1.6} dashed dashSize={0.12} gapSize={0.08} />
       <Line points={pts.slice(15)} color={color} lineWidth={1.6} dashed dashSize={0.12} gapSize={0.08} />
     </>
+  );
+}
+
+/**
+ * Screen-space text label drawn to a canvas texture. Replaces drei <Html>,
+ * whose separate React root crashes on unmount under React 19.
+ */
+export function TextLabel({
+  text,
+  position,
+  color,
+  border,
+  bg,
+  anchor = "center",
+}: {
+  text: string;
+  position: [number, number, number];
+  color: string;
+  border?: string;
+  bg?: string;
+  anchor?: "center" | "left";
+}) {
+  const { tex, aspect } = useMemo(() => {
+    const px = 22;
+    const family = getComputedStyle(document.body).getPropertyValue("--font-jetbrains").trim() || "ui-monospace";
+    const font = `500 ${px}px ${family}, ui-monospace, monospace`;
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d")!;
+    ctx.font = font;
+    const padX = bg || border ? px * 0.6 : 2;
+    c.width = Math.ceil(ctx.measureText(text).width + padX * 2);
+    c.height = Math.ceil(px * 1.9);
+    ctx.font = font;
+    if (bg) {
+      ctx.fillStyle = bg;
+      ctx.globalAlpha = 0.86;
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.globalAlpha = 1;
+    }
+    if (border) {
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, c.width - 2, c.height - 2);
+    }
+    ctx.fillStyle = color;
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, padX, c.height / 2 + 1);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return { tex: t, aspect: c.width / c.height };
+  }, [text, color, border, bg]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  const h = 0.026;
+  return (
+    <sprite position={position} scale={[h * aspect, h, 1]} center={anchor === "left" ? [0, 0.5] : [0.5, 0.5]} renderOrder={10}>
+      <spriteMaterial map={tex} sizeAttenuation={false} depthTest={false} transparent toneMapped={false} />
+    </sprite>
   );
 }

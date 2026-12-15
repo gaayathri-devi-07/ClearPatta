@@ -1,12 +1,12 @@
 "use client";
 
-import { Html, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useMemo } from "react";
 import { CLASS_LABEL } from "@/lib/engine/statutory";
 import type { AuditResult } from "@/lib/types";
 import { usePalette } from "./ThemeToggle";
-import { Fiber, GroundGrid, NorthArrow, Prism, S, Slab, SurveyStones } from "./three/primitives";
+import { Fiber, GroundGrid, NorthArrow, Prism, S, Slab, SurveyStones, TextLabel } from "./three/primitives";
 
 const DOC_TYPE: Record<string, string> = {
   SALE: "Sale Deed",
@@ -16,17 +16,6 @@ const DOC_TYPE: Record<string, string> = {
   DRAFT_SALE: "Draft Sale Deed",
   INHERITANCE: "Inheritance",
 };
-
-function Label({ children, color, border }: { children: React.ReactNode; color: string; border: string }) {
-  return (
-    <div
-      className="pointer-events-none whitespace-nowrap rounded-sm px-2 py-1 font-mono text-[10px] leading-tight"
-      style={{ color, border: `1px solid ${border}`, background: "var(--glass)", backdropFilter: "blur(6px)" }}
-    >
-      {children}
-    </div>
-  );
-}
 
 function ParcelView({ r, p }: { r: AuditResult; p: ReturnType<typeof usePalette> }) {
   const poly = r.parcel.polygon;
@@ -39,11 +28,13 @@ function ParcelView({ r, p }: { r: AuditResult; p: ReturnType<typeof usePalette>
       {r.parcel.inflationPolygon && (
         <>
           <Prism polygon={r.parcel.inflationPolygon} height={0.9} color={p.warn} wireOnly edge={p.warn} />
-          <Html position={[r.parcel.inflationPolygon[1][0] * S, 1.2, -r.parcel.inflationPolygon[1][1] * S]} center>
-            <Label color={p.warn} border={p.warn}>
-              Claimed {r.flags.find((f) => f.code === "AREA_INFLATION")?.params.sold} ac vs parent {r.parcel.deedAcres.toFixed(2)} ac
-            </Label>
-          </Html>
+          <TextLabel
+            position={[r.parcel.inflationPolygon[1][0] * S, 1.2, -r.parcel.inflationPolygon[1][1] * S]}
+            text={`Claimed ${r.flags.find((f) => f.code === "AREA_INFLATION")?.params.sold} ac vs parent ${r.parcel.deedAcres.toFixed(2)} ac`}
+            color={p.warn}
+            border={p.warn}
+            bg={p.surface}
+          />
         </>
       )}
       {r.parcel.overlays.map((o) => {
@@ -52,23 +43,19 @@ function ParcelView({ r, p }: { r: AuditResult; p: ReturnType<typeof usePalette>
         return (
           <group key={o.kind}>
             <Prism polygon={o.polygon} height={1.6} y={0.36} color={p.critical} opacity={0.32} edge={p.critical} />
-            <Html position={[cx, 2.3, -cy]} center>
-              <Label color={p.critical} border={p.critical}>
-                {CLASS_LABEL[o.kind]} | {o.overlapPct}%
-              </Label>
-            </Html>
+            <TextLabel position={[cx, 2.3, -cy]} text={`${CLASS_LABEL[o.kind]} | ${o.overlapPct}%`} color={p.critical} border={p.critical} bg={p.surface} />
           </group>
         );
       })}
       <NorthArrow position={[maxX + 1.4, 0.05, -maxX * 0.6]} color={p.ink} />
-      <Html position={[maxX + 1.4, 0.2, -maxX * 0.6 - 1.7]} center>
-        <span className="font-mono text-[10px]" style={{ color: p.ink }}>N</span>
-      </Html>
-      <Html position={[0, 0.6, 0]} center>
-        <Label color={p.ink} border={p.line}>
-          S.No. {r.survey} | FMB {r.parcel.computedAcres.toFixed(2)} ac | deed {r.parcel.deedAcres.toFixed(2)} ac
-        </Label>
-      </Html>
+      <TextLabel position={[maxX + 1.4, 0.2, -maxX * 0.6 - 1.7]} text="N" color={p.ink} />
+      <TextLabel
+        position={[0, 0.6, 0]}
+        text={`S.No. ${r.survey} | FMB ${r.parcel.computedAcres.toFixed(2)} ac | deed ${r.parcel.deedAcres.toFixed(2)} ac`}
+        color={p.ink}
+        border={p.line}
+        bg={p.surface}
+      />
     </group>
   );
 }
@@ -94,19 +81,21 @@ function StackView({ r, p, onPick }: { r: AuditResult; p: ReturnType<typeof useP
   }, [r]);
 
   return (
-    <group>
+    <group position={[-1.6, 0, 0]}>
       <GroundGrid size={14} color={p.line} />
       {layers.map((l, i) => {
         const color = l.broken ? p.critical : p.accent;
         return (
           <group key={l.key}>
             <Slab y={l.y} color={color} edge={l.broken ? p.critical : p.ink} active={l.broken} onClick={() => onPick?.(l.key)} />
-            <Html position={[2.4, l.y + 0.05, 1.5]}>
-              <Label color={l.broken ? p.critical : p.ink} border={l.broken ? p.critical : p.line}>
-                {l.label}
-                {l.broken ? " | link fails" : ""}
-              </Label>
-            </Html>
+            <TextLabel
+              position={[2.4, l.y + 0.05, 1.5]}
+              anchor="left"
+              text={`${l.label}${l.broken ? " | link fails" : ""}`}
+              color={l.broken ? p.critical : p.ink}
+              border={l.broken ? p.critical : p.line}
+              bg={p.surface}
+            />
             {i > 0 && <Fiber from={[-1.8, layers[i - 1].y, -1.2]} to={[-1.8, l.y, -1.2]} color={l.broken ? p.critical : p.accent} broken={l.broken} />}
           </group>
         );
@@ -118,7 +107,7 @@ function StackView({ r, p, onPick }: { r: AuditResult; p: ReturnType<typeof useP
 export default function SpatialTitle3D({ result, mode, onPick }: { result: AuditResult; mode: "parcel" | "stack"; onPick?: (id: string) => void }) {
   const p = usePalette();
   return (
-    <Canvas camera={{ position: mode === "parcel" ? [8, 9, 10] : [8, 6, 9], fov: 42 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
+    <Canvas camera={{ position: mode === "parcel" ? [11, 13, 15] : [9, 7, 11], fov: 40 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
       <ambientLight intensity={p.dark ? 0.55 : 0.9} />
       <directionalLight position={[6, 12, 8]} intensity={p.dark ? 1.1 : 0.9} />
       <directionalLight position={[-8, 4, -6]} intensity={0.3} color={p.accent} />
