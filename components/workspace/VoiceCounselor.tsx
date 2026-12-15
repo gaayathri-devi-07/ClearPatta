@@ -36,6 +36,9 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
   const sentences = useMemo(() => split(brief.script), [brief.script]);
   const glossSentences = useMemo(() => split(brief.gloss), [brief.gloss]);
   const voice = useMemo(() => (known !== null ? pickVoice(brief.bcp47) : null), [brief.bcp47, known]);
+  // Chrome ships no Tamil, Telugu or Kannada voice: read the English translation aloud instead of going silent.
+  const fallback = useMemo(() => (!voice && known !== null ? pickVoice("en-IN") : null), [voice, known]);
+  const speaker = voice ?? fallback;
 
   const stop = () => {
     gen.current++;
@@ -55,10 +58,11 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
       return;
     }
     setIdx(i);
-    if (voice) {
-      const u = new SpeechSynthesisUtterance(sentences[i]);
-      u.voice = voice;
-      u.lang = voice.lang;
+    const text = voice ? sentences[i] : glossSentences[i];
+    if (speaker && text) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = speaker;
+      u.lang = speaker.lang;
       u.rate = 0.92;
       u.onend = () => speakFrom(i + 1, g);
       u.onerror = () => speakFrom(i + 1, g);
@@ -70,12 +74,12 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
 
   const play = () => {
     if (playing) {
-      if (voice) speechSynthesis.pause();
+      if (speaker) speechSynthesis.pause();
       else if (timer.current) clearTimeout(timer.current);
       setPlaying(false);
       return;
     }
-    if (voice && speechSynthesis.paused) {
+    if (speaker && speechSynthesis.paused) {
       speechSynthesis.resume();
       setPlaying(true);
       return;
@@ -136,7 +140,9 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
       </div>
       {!voice && (
         <p className="mt-2 text-[11px] text-warn">
-          No {brief.label} voice is installed in this browser, so the transcript plays silently. Microsoft Edge includes Tamil, Telugu, Kannada and Hindi voices.
+          {fallback
+            ? `This browser has no ${brief.label} voice, so you will hear the English translation. Open in Microsoft Edge to hear ${brief.label}.`
+            : `This browser has no ${brief.label} voice, so the transcript plays silently. Microsoft Edge includes Tamil, Telugu, Kannada and Hindi voices.`}
         </p>
       )}
 
