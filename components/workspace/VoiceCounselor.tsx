@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play, Square } from "lucide-react";
+import { Loader2, Pause, Play, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LANGS } from "@/lib/engine/voice";
 import type { Lang, VoiceBrief } from "@/lib/types";
@@ -24,11 +24,12 @@ function pickVoice(bcp47: string): SpeechSynthesisVoice | null {
 // Server-made clips keyed by language + script, kept for the page's lifetime.
 const clips = new Map<string, Promise<string | null>>();
 
-function fetchClip(lang: string, text: string): Promise<string | null> {
-  const key = `${lang}\n${text}`;
+function fetchClip(language: string, text: string): Promise<string | null> {
+  const key = `${language}\n${text}`;
   if (!clips.has(key)) {
-    const p = fetch("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang, text }) })
-      .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
+    const p = fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language, text }) })
+      // A JSON reply ({fallback: true}) means no natural voice is available: use the browser's speech.
+      .then(async (r) => (r.ok && r.headers.get("content-type")?.startsWith("audio/") ? URL.createObjectURL(await r.blob()) : null))
       .catch(() => null);
     // Forget failures so a later attempt can retry.
     p.then((url) => url || clips.delete(key));
@@ -38,8 +39,8 @@ function fetchClip(lang: string, text: string): Promise<string | null> {
 }
 
 /**
- * Speaks the brief in the chosen language: the browser's own voice when it has one,
- * else a Gemini text-to-speech clip from /api/voice, else the English translation.
+ * Speaks the brief in the chosen language: a natural voice from /api/tts (Sarvam or ElevenLabs) when the
+ * server has one, else the browser's own voice for that language, else the English translation.
  */
 export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
   const [lang, setLang] = useState<Lang>("ta");
@@ -117,18 +118,14 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
     }
     const g = ++gen.current;
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-    setPlaying(true);
-    if (voice) {
-      setMode("native");
-      speakFrom(idx >= 0 ? idx : 0, g, false);
-      return;
-    }
     setMode("loading");
-    const url = await fetchClip(brief.lang, brief.script);
+    const url = await fetchClip(brief.label, brief.script);
     if (g !== gen.current) return;
     if (url) {
       const a = new Audio(url);
       audio.current = a;
+      a.onplay = () => setPlaying(true);
+      a.onpause = () => setPlaying(false);
       a.ontimeupdate = () => {
         if (!a.duration) return;
         const f = a.currentTime / a.duration;
@@ -146,38 +143,42 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
       void a.play();
       return;
     }
+    setPlaying(true);
+    if (voice) {
+      setMode("native");
+      speakFrom(0, g, false);
+      return;
+    }
     setMode(english ? "english" : "silent");
     speakFrom(0, g, true);
   };
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h3 className="font-serif text-lg">60-second voice counselor</h3>
-        <div role="radiogroup" aria-label="Language" className="flex gap-1">
-          {LANGS.map((l) => (
-            <button
-              key={l.lang}
-              type="button"
-              role="radio"
-              aria-checked={lang === l.lang}
-              onClick={() => {
-                stop();
-                setMode("native");
-                setLang(l.lang);
-              }}
-              className={`rounded px-1.5 py-0.5 text-[11px] ${lang === l.lang ? "bg-ink text-canvas" : "text-muted hover:text-ink"}`}
-              title={l.label}
-            >
-              {l.native}
-            </button>
-          ))}
-        </div>
+      <h3 className="font-serif text-lg">60-second voice counselor</h3>
+      <div role="radiogroup" aria-label="Language" className="mt-3 grid grid-cols-4 gap-1 rounded-lg border border-line bg-surface p-1">
+        {LANGS.map((l) => (
+          <button
+            key={l.lang}
+            type="button"
+            role="radio"
+            aria-checked={lang === l.lang}
+            onClick={() => {
+              stop();
+              setMode("native");
+              setLang(l.lang);
+            }}
+            className={`rounded-md px-1 py-1.5 text-center transition-colors ${lang === l.lang ? "bg-ink text-canvas" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+          >
+            <span className="block text-[13px] leading-tight">{l.native}</span>
+            <span className={`block text-[10px] ${lang === l.lang ? "opacity-70" : "text-faint"}`}>{l.label}</span>
+          </button>
+        ))}
       </div>
 
       <div className="mt-3 flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
         <button type="button" onClick={play} aria-label={playing ? "Pause" : "Play"} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-canvas hover:opacity-85">
-          {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
+          {mode === "loading" ? <Loader2 size={15} className="animate-spin" /> : playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
         </button>
         <button type="button" onClick={stop} aria-label="Stop" className="text-muted hover:text-ink">
           <Square size={13} />
@@ -199,13 +200,13 @@ export default function VoiceCounselor({ briefs }: { briefs: VoiceBrief[] }) {
           {idx >= 0 ? idx + 1 : 0}/{sentences.length}
         </span>
       </div>
-      {!voice && mode !== "native" && mode !== "server" && (
-        <p className="mt-2 text-[11px] text-warn">
+      {(mode === "loading" || mode === "english" || mode === "silent") && (
+        <p className={`mt-2 text-[11px] ${mode === "loading" ? "text-muted" : "text-warn"}`}>
           {mode === "loading"
-            ? `Preparing ${brief.label} audio...`
+            ? "Synthesizing dialect audio..."
             : mode === "english"
-              ? `${brief.label} audio is not available right now, so you are hearing the English translation.`
-              : `${brief.label} audio is not available right now, so the transcript plays silently.`}
+              ? `A natural ${brief.label} voice is not set up yet, and this browser has none, so you are hearing the English translation.`
+              : `A natural ${brief.label} voice is not set up yet, and this browser has none, so the transcript plays silently.`}
         </p>
       )}
       <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-md border border-line bg-surface-2 p-3 text-[13px] leading-relaxed" lang={brief.bcp47}>

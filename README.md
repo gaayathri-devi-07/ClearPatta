@@ -19,7 +19,7 @@ It works with no API key and no internet:
 
 Optional: copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` to read handwritten and Indic documents with Gemini (structured JSON output, with a second pass over contrast-enhanced crops for weak fields). The key stays on the server.
 
-Voice counselor: when the browser has a voice for the chosen language (Edge ships Tamil, Telugu, Kannada and Hindi), it speaks locally. Otherwise, with `GEMINI_API_KEY` set, `/api/voice` generates the audio with Gemini text-to-speech. Without either, it reads the English translation aloud and says so.
+Voice counselor: set `SARVAM_API_KEY` (Sarvam Bulbul v3, built for Indian languages) or `ELEVENLABS_API_KEY` for natural Tamil, Telugu, Kannada and Hindi audio from `/api/tts`. Without either, the browser's own voice for that language is used (Edge has all four), else the English translation is read aloud and the page says so.
 
 Other commands:
 
