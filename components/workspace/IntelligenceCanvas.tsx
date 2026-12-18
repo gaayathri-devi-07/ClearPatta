@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { AuditResult, Flag, Severity } from "@/lib/types";
+import type { AuditResult, Flag, OwnerRow, Severity, Source } from "@/lib/types";
 import DocViewer from "./DocViewer";
 
 const SpatialTitle3D = dynamic(() => import("../SpatialTitle3D"), {
@@ -31,6 +31,65 @@ const STATUS_LABEL: Record<Severity | "ok", string> = {
   info: "Note",
   ok: "Pass",
 };
+
+export const SOURCE_LABEL: Record<Source, string> = {
+  document: "From your papers",
+  official: "Official list",
+  user_confirmed: "You confirmed",
+  demo: "Sample data",
+  not_checked: "Not checked",
+};
+
+const HOW: Record<OwnerRow["how"], string> = {
+  EARLIEST_ON_RECORD: "Earliest owner on record",
+  SALE: "Bought",
+  GIFT: "Gift / settlement",
+  INHERITANCE: "Inherited",
+  RELEASE: "Release of share",
+  PARTITION_UNREGISTERED: "Unregistered partition",
+  GPA: "Power of attorney",
+  DRAFT_SALE: "Draft sale",
+  CANCELLATION: "Cancellation",
+};
+
+function OwnerHistory({ r }: { r: AuditResult }) {
+  if (!r.owners.length) return null;
+  return (
+    <section className="border-t border-line px-6 py-5">
+      <h3 className="font-serif text-lg">Every owner on record</h3>
+      <p className="mt-1 text-[12px] text-muted">Oldest first, replayed deed by deed. Acres show what each person received and what they still hold.</p>
+      <table className="mt-3 w-full text-left text-[13px]">
+        <thead className="text-[12px] text-muted">
+          <tr className="border-b border-line">
+            <th className="py-2 pr-3 font-medium">Year</th>
+            <th className="py-2 pr-3 font-medium">Owner</th>
+            <th className="py-2 pr-3 font-medium">How</th>
+            <th className="py-2 pr-3 font-medium">From</th>
+            <th className="py-2 pr-3 font-medium">Deed</th>
+            <th className="py-2 pr-3 text-right font-medium">Received</th>
+            <th className="py-2 text-right font-medium">Holds now</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.owners.map((o, i) => (
+            <tr key={i} className="border-b border-line/60 align-top">
+              <td className="py-2 pr-3 font-mono text-[12px]">{o.year}</td>
+              <td className="py-2 pr-3">
+                {o.name}
+                {o.aliases.length > 0 && <span className="block text-[11px] text-faint">also written {o.aliases.join(", ")}</span>}
+              </td>
+              <td className="py-2 pr-3 text-muted">{HOW[o.how]}</td>
+              <td className="py-2 pr-3 text-muted">{o.from.join(", ") || "—"}</td>
+              <td className="py-2 pr-3 font-mono text-[12px]">{o.docNo ?? "—"}</td>
+              <td className="py-2 pr-3 text-right font-mono text-[12px]">{o.acres.toFixed(2)} ac</td>
+              <td className={`py-2 text-right font-mono text-[12px] ${o.holdsNow > 0 ? "text-ink" : "text-faint"}`}>{o.holdsNow.toFixed(2)} ac</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
 
 function DiffMatrix({ r }: { r: AuditResult }) {
   const inflation = r.flags.find((f) => f.code === "AREA_INFLATION");
@@ -101,7 +160,10 @@ function DiffMatrix({ r }: { r: AuditResult }) {
                 <td className="py-3 pr-4">{s.check}</td>
                 <td className="py-3 pr-4 font-mono text-[12px]">{s.finding}</td>
                 <td className="py-3 pr-4 text-[12px] leading-relaxed text-muted">{s.rule}</td>
-                <td className={`py-3 text-right text-[12px] font-medium ${STATUS[s.status]}`}>{STATUS_LABEL[s.status]}</td>
+                <td className={`py-3 text-right text-[12px] font-medium ${STATUS[s.status]}`}>
+                  {s.source === "not_checked" ? "Not checked" : STATUS_LABEL[s.status]}
+                  <span className="block text-[11px] font-normal text-faint">{SOURCE_LABEL[s.source]}</span>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -204,7 +266,14 @@ export default function IntelligenceCanvas({
             <p className="pointer-events-none absolute right-3 top-3 font-mono text-[10px] text-faint">Drag to orbit, scroll to zoom</p>
           </>
         )}
-        {tab === "graph" && <LineageGraph result={result} />}
+        {tab === "graph" && (
+          <div className="flex h-full flex-col overflow-y-auto">
+            <div className="h-[60%] min-h-[320px] shrink-0">
+              <LineageGraph result={result} />
+            </div>
+            <OwnerHistory r={result} />
+          </div>
+        )}
         {tab === "diff" && (
           <div className="h-full overflow-y-auto">
             <DiffMatrix r={result} />

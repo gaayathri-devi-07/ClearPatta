@@ -1,9 +1,11 @@
 "use client";
 
 import { animate, motion } from "framer-motion";
-import { Box, Crosshair } from "lucide-react";
+import { Box, Crosshair, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
+import { OFFICIAL_CHECKS } from "@/lib/states";
 import type { AuditResult, Flag, Verdict } from "@/lib/types";
+import { SOURCE_LABEL } from "./IntelligenceCanvas";
 import VoiceCounselor from "./VoiceCounselor";
 
 const VERDICT: Record<Verdict, { label: string; cls: string; bar: string }> = {
@@ -39,13 +41,17 @@ export default function RightPane({
 }) {
   const v = VERDICT[result.verdict];
   const [done, setDone] = useState<Record<string, boolean>>({});
+  const [official, setOfficial] = useState<Record<string, "match" | "mismatch">>({});
   const [prev, setPrev] = useState(result.caseId);
   if (prev !== result.caseId) {
     setPrev(result.caseId);
     setDone({});
+    setOfficial({});
   }
   const left = result.checklist.filter((c) => !done[c.id]).length;
-  const [view, setView] = useState<"findings" | "checklist" | "listen">("findings");
+  const checks = OFFICIAL_CHECKS[result.state] ?? [];
+  const mismatched = checks.filter((c) => official[c.id] === "mismatch");
+  const [view, setView] = useState<"findings" | "official" | "checklist" | "listen">("findings");
   const counts = { critical: 0, warn: 0, info: 0 };
   for (const f of result.flags) counts[f.severity]++;
   const summary = [counts.critical && `${counts.critical} blocker${counts.critical > 1 ? "s" : ""}`, counts.warn && `${counts.warn} to verify`, counts.info && `${counts.info} note${counts.info > 1 ? "s" : ""}`]
@@ -53,6 +59,7 @@ export default function RightPane({
     .join(", ");
   const views: [typeof view, string][] = [
     ["findings", `Findings (${result.flags.length})`],
+    ...(checks.length ? [["official", "Official check"] as [typeof view, string]] : []),
     ["checklist", `Before you sign (${left})`],
     ["listen", "Listen"],
   ];
@@ -82,6 +89,14 @@ export default function RightPane({
             </div>
           </div>
         )}
+        {!running && mismatched.length > 0 && (
+          <p role="alert" className="mt-3 rounded-md border border-critical px-3 py-2 text-[12px] text-critical">
+            You found that the official {mismatched.map((c) => c.record).join(", ")} does not match these papers. Do not sign or pay.
+          </p>
+        )}
+        {!running && result.demo && (
+          <p className="mt-3 text-[12px] text-muted">Sample case: names and the land list are illustrative. Upload your own papers for a real check.</p>
+        )}
         {!running && (
           <div className="mt-4 h-1 w-full rounded-full bg-surface-2">
             <motion.div className={`h-1 rounded-full ${v.bar}`} initial={{ width: 0 }} animate={{ width: `${result.score}%` }} transition={{ duration: 1.1 }} />
@@ -89,7 +104,7 @@ export default function RightPane({
         )}
       </section>
 
-      <div role="tablist" className="flex gap-6 border-b border-line px-7">
+      <div role="tablist" className="no-scrollbar flex gap-5 overflow-x-auto border-b border-line px-7">
         {views.map(([id, label]) => (
           <button
             key={id}
@@ -97,7 +112,7 @@ export default function RightPane({
             type="button"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            className={`-mb-px border-b-2 py-3 text-[13px] transition-colors ${view === id ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`-mb-px whitespace-nowrap border-b-2 py-3 text-[13px] transition-colors ${view === id ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {label}
           </button>
@@ -109,7 +124,10 @@ export default function RightPane({
           <ul className="space-y-4">
             {result.flags.map((f) => (
               <li key={f.id} className={`rounded-lg border border-l-[3px] border-line bg-surface p-5 transition-shadow ${SEV[f.severity]} ${active?.id === f.id ? "ring-1 ring-accent" : ""}`}>
-                <p className={`text-[11px] font-medium ${SEV_TEXT[f.severity]}`}>{SEV_LABEL[f.severity]}</p>
+                <p className="flex justify-between gap-3 text-[11px]">
+                  <span className={`font-medium ${SEV_TEXT[f.severity]}`}>{SEV_LABEL[f.severity]}</span>
+                  <span className="text-faint">{SOURCE_LABEL[f.source ?? "document"]}</span>
+                </p>
                 <p className="mt-1.5 text-[15px] font-medium leading-snug">{f.title}</p>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-muted">{f.detail}</p>
                 {f.rule && (
@@ -135,6 +153,55 @@ export default function RightPane({
               </li>
             ))}
           </ul>
+        )}
+
+        {view === "official" && (
+          <div>
+            <p className="text-[13px] leading-relaxed text-muted">
+              Government portals have no public connection and ask for a CAPTCHA, so open each one, enter these details, and tell ClearPatta what it shows.
+            </p>
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-[12px]">
+              {[
+                ["District", result.district],
+                ["Taluk", result.taluk],
+                ["Village", result.village],
+                ["Survey No.", result.survey],
+              ].map(([k, val]) => (
+                <div key={k}>
+                  <dt className="text-faint">{k}</dt>
+                  <dd className="select-all">{val || "not found in papers"}</dd>
+                </div>
+              ))}
+            </dl>
+            <ul className="mt-4 space-y-3">
+              {checks.map((c) => (
+                <li key={c.id} className="rounded-lg border border-line bg-surface p-4">
+                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[14px] font-medium hover:underline">
+                    {c.record} <ExternalLink size={12} />
+                  </a>
+                  <p className="mt-1 text-[12px] text-muted">
+                    {c.portal}: {c.steps}
+                  </p>
+                  <p className="mt-2 text-[13px] leading-snug">{c.compare}</p>
+                  <div className="mt-3 flex gap-2" role="group" aria-label={`What the official ${c.record} shows`}>
+                    {(["match", "mismatch"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={official[c.id] === m}
+                        onClick={() => setOfficial((o) => ({ ...o, [c.id]: m }))}
+                        className={`rounded-full border px-3 py-1 text-[12px] ${
+                          official[c.id] === m ? (m === "match" ? "border-clear text-clear" : "border-critical text-critical") : "border-line text-muted hover:border-ink"
+                        }`}
+                      >
+                        {m === "match" ? "Matches" : "Does not match"}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {view === "checklist" && (
