@@ -130,12 +130,33 @@ const FLAG_T: Partial<Record<Flag["code"], (p: Flag["params"]) => T>> = {
     hi: `बेचने वाले ${p.seller} के पास कोई दर्ज मालिकाना कड़ी नहीं है.`,
     en: `The seller ${p.seller} has no registered link in the ownership chain.`,
   }),
+  DOUBLE_SALE: (p) => ({
+    ta: `இந்த நிலத்தை ${p.seller} ஏற்கனவே ${p.firstBuyer} க்கு விற்றுவிட்டார். ஒரே நிலம் இரண்டு முறை விற்கப்படுகிறது.`,
+    te: `${p.seller} ఈ భూమిని ఇప్పటికే ${p.firstBuyer} కి అమ్మేశారు. ఒకే భూమిని రెండుసార్లు అమ్ముతున్నారు.`,
+    kn: `${p.seller} ಈ ಭೂಮಿಯನ್ನು ಈಗಾಗಲೇ ${p.firstBuyer} ಅವರಿಗೆ ಮಾರಿದ್ದಾರೆ. ಒಂದೇ ಭೂಮಿಯನ್ನು ಎರಡು ಬಾರಿ ಮಾರಲಾಗುತ್ತಿದೆ.`,
+    hi: `${p.seller} यह ज़मीन पहले ही ${p.firstBuyer} को बेच चुके हैं. एक ही ज़मीन दो बार बेची जा रही है.`,
+    en: `${p.seller} has already sold this land to ${p.firstBuyer}. The same land is being sold twice.`,
+  }),
+  EC_GAP: (p) => ({
+    ta: `வில்லங்கச் சான்று ${p.from} முதல் மட்டுமே உள்ளது. ${p.need} முதல் 30 ஆண்டுகளுக்கு புதிய சான்று வாங்குங்கள்.`,
+    te: `ఈసీ ${p.from} నుండి మాత్రమే ఉంది. ${p.need} నుండి 30 సంవత్సరాల ఈసీ తీసుకోండి.`,
+    kn: `ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರ ${p.from} ರಿಂದ ಮಾತ್ರ ಇದೆ. ${p.need} ರಿಂದ 30 ವರ್ಷಗಳ ಪ್ರಮಾಣಪತ್ರ ಪಡೆಯಿರಿ.`,
+    hi: `भार प्रमाणपत्र सिर्फ़ ${p.from} से है. ${p.need} से 30 साल का प्रमाणपत्र लीजिए.`,
+    en: `The encumbrance certificate only starts in ${p.from}. Get one covering 30 years from ${p.need}.`,
+  }),
   BOUNDARY_DRIFT: () => ({
     ta: "எல்லை விவரங்கள் மூலப் பத்திரத்துடன் பொருந்தவில்லை.",
     te: "సరిహద్దు వివరాలు మూల పత్రంతో సరిపోలడం లేదు.",
     kn: "ಗಡಿ ವಿವರಗಳು ಮೂಲ ಪತ್ರದೊಂದಿಗೆ ಹೊಂದುತ್ತಿಲ್ಲ.",
     hi: "सीमा का विवरण मूल दस्तावेज़ से मेल नहीं खाता.",
     en: "The boundary description does not match the mother deed.",
+  }),
+  NOT_VERIFIED: () => ({
+    ta: "இந்த நிலம் கோயில், ஏரி அல்லது அரசு நிலமா என்பதை அரசு இணையதளத்தில் உறுதி செய்யுங்கள்.",
+    te: "ఈ భూమి దేవాలయ, చెరువు లేదా ప్రభుత్వ భూమి కాదని ప్రభుత్వ వెబ్‌సైట్‌లో నిర్ధారించుకోండి.",
+    kn: "ಈ ಭೂಮಿ ದೇವಸ್ಥಾನ, ಕೆರೆ ಅಥವಾ ಸರ್ಕಾರಿ ಭೂಮಿಯಲ್ಲ ಎಂದು ಸರ್ಕಾರಿ ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.",
+    hi: "सरकारी वेबसाइट पर पक्का कर लीजिए कि यह ज़मीन मंदिर, तालाब या सरकारी ज़मीन नहीं है.",
+    en: "Confirm on the Government website that this is not temple, tank or Government land.",
   }),
   FIELD_VERIFY: () => ({
     ta: "பதிவுக்கு முன், நில அளவையாளருடன் எல்லைக் கற்களை நேரில் சரிபாருங்கள்.",
@@ -172,6 +193,10 @@ const CHECK: Partial<Record<Flag["code"], (f: Flag) => string[]>> = {
   ],
   USURIOUS_INTEREST: (f) => [`Ask for the interest in writing as a yearly simple rate. Anything above ${f.params.cap}% a year is over the legal ceiling.`],
   CHAIN_BREAK: () => ["Ask the seller for the registered deed or legal-heir certificate that gives them title."],
+  DOUBLE_SALE: (f) => [
+    `Do not pay. ${f.params.firstBuyer} bought this land first; ask the Sub-Registrar for certified copies of both deeds.`,
+  ],
+  EC_GAP: (f) => [`Get a fresh Encumbrance Certificate from ${f.params.need} to today.`],
   MISSING_COHEIR_RELEASE: (f) => [
     `Get registered Release Deeds from ${f.params.heirs} before paying any advance.`,
     "Get a copy of the legal-heir certificate and match every heir's name.",
@@ -180,6 +205,7 @@ const CHECK: Partial<Record<Flag["code"], (f: Flag) => string[]>> = {
   AREA_INFLATION: () => ["Order a fresh FMB sub-division sketch and measure what is actually left to sell."],
   BOUNDARY_DRIFT: (f) => [`Ask why the ${f.params.sides} boundary description changed, and match it with the FMB sketch.`],
   NAME_VARIANT: (f) => [`Match the seller's ID document with both spellings: "${f.params.a}" and "${f.params.b}".`],
+  NOT_VERIFIED: (f) => [`Check the land classification of Survey ${f.params.survey} in the A-Register / Adangal on the state land-records portal.`],
   FIELD_VERIFY: () => ["Walk the boundary stones with a licensed surveyor before registration."],
 };
 

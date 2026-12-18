@@ -6,6 +6,8 @@ export type Verdict = "CRITICAL_BLOCKER" | "VERIFY_BEFORE_PAYING" | "CLEAR_TITLE
 export type AgentId = "vision" | "entity" | "graph" | "statutory" | "voice";
 export type Lang = "ta" | "te" | "kn" | "hi";
 export type StateCode = "TN" | "KA" | "MH" | "AP" | "TS" | "UP";
+/** Where a finding came from, so a demo or unchecked result is never read as a government verification. */
+export type Source = "document" | "official" | "user_confirmed" | "demo" | "not_checked";
 
 export type DocKind =
   | "STAMP_PAPER"
@@ -43,7 +45,7 @@ export interface SourceDoc {
   sha256?: string;
 }
 
-export type DeedType = "SALE" | "GIFT" | "INHERITANCE" | "RELEASE" | "PARTITION_UNREGISTERED" | "GPA" | "DRAFT_SALE";
+export type DeedType = "SALE" | "GIFT" | "INHERITANCE" | "RELEASE" | "PARTITION_UNREGISTERED" | "GPA" | "DRAFT_SALE" | "CANCELLATION";
 
 export interface Boundaries {
   N: string;
@@ -62,6 +64,8 @@ export interface Deed {
   survey: string;
   registered: boolean;
   docNo?: string;
+  /** For a CANCELLATION: the document number of the deed it cancels. */
+  cancelsDocNo?: string;
   boundaries?: Boundaries;
   evidence?: Evidence[];
 }
@@ -133,6 +137,10 @@ export interface CaseFile {
   patta?: PattaRecord;
   /** The pending transaction being audited (draft deed). */
   transactionDeedId?: string;
+  /** First year of the Encumbrance Certificate search period, when an EC is supplied. */
+  ecFrom?: number;
+  /** Sample case: its registry data is illustrative, not official. */
+  demo?: boolean;
 }
 
 export type FlagCode =
@@ -140,11 +148,14 @@ export type FlagCode =
   | "DISGUISED_GPA_SALE"
   | "USURIOUS_INTEREST"
   | "CHAIN_BREAK"
+  | "DOUBLE_SALE"
+  | "EC_GAP"
   | "MISSING_COHEIR_RELEASE"
   | "MUTATION_GAP"
   | "AREA_INFLATION"
   | "BOUNDARY_DRIFT"
   | "NAME_VARIANT"
+  | "NOT_VERIFIED"
   | "FIELD_VERIFY";
 
 export interface Flag {
@@ -157,6 +168,8 @@ export interface Flag {
   rule?: string;
   evidence: Evidence[];
   inspect3D?: "parcel" | "stack";
+  /** Defaults to "document": read from the uploaded papers. */
+  source?: Source;
   /** Values used by the voice templates. */
   params: Record<string, string | number>;
 }
@@ -174,11 +187,24 @@ export interface GraphEdge {
   id: string;
   source: string;
   target: string;
-  type: "SOLD_TO" | "INHERITED_BY" | "GIFTED_TO" | "RELEASED_TO" | "GPA_GRANTED" | "DRAFT_SALE";
+  type: "SOLD_TO" | "INHERITED_BY" | "GIFTED_TO" | "RELEASED_TO" | "GPA_GRANTED" | "DRAFT_SALE" | "CANCELLED";
   deedId: string;
   year: number;
   label: string;
   broken: boolean;
+}
+
+/** One step in the ownership history: who acquired the land, how, from whom and through which deed. */
+export interface OwnerRow {
+  name: string;
+  aliases: string[];
+  how: DeedType | "EARLIEST_ON_RECORD";
+  from: string[];
+  year: number;
+  docNo?: string;
+  acres: number;
+  holdsNow: number;
+  deedId?: string;
 }
 
 export interface AgentRun {
@@ -203,6 +229,7 @@ export interface StatutoryRow {
   finding: string;
   rule: string;
   status: Severity | "ok";
+  source: Source;
 }
 
 export interface ChecklistItem {
@@ -225,6 +252,8 @@ export interface AuditResult {
   survey: string;
   ulpin: string;
   village: string;
+  district: string;
+  taluk: string;
   state: StateCode;
   score: number;
   verdict: Verdict;
@@ -232,6 +261,7 @@ export interface AuditResult {
   telemetry: AgentRun[];
   loan: LoanTerms | null;
   graph: { nodes: GraphNode[]; edges: GraphEdge[] };
+  owners: OwnerRow[];
   boundaries: BoundaryRow[];
   statutory: StatutoryRow[];
   checklist: ChecklistItem[];
@@ -246,5 +276,6 @@ export interface AuditResult {
     overlays: RestrictedOverlay[];
   };
   engine: "deterministic" | "gemini+deterministic";
+  demo: boolean;
   generatedAt: string;
 }

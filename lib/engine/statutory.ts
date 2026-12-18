@@ -1,10 +1,10 @@
-import type { CaseFile, Evidence, Flag, LandClass, LoanTerms, RestrictedOverlay, StateCode, StatutoryRow } from "../types";
+import type { CaseFile, Evidence, Flag, LandClass, LoanTerms, RestrictedOverlay, Source, StateCode, StatutoryRow } from "../types";
 import { detectLandClasses, effectiveAnnualRate } from "./extract";
 
 /**
- * Restricted-land registry keyed by state:village:survey.
- * shortcut: seeded with the demo villages only; production loads the Tamil Nilam A-Register,
- * HR&CE property list and WRD tank register (Kaveri / Bhoomi for KA, Mahabhumi for MH) into this shape.
+ * Illustrative restricted-land registry for the sample cases, keyed by state:village:survey.
+ * shortcut: demo data only, so it never answers for a real upload; official lists (TN HR&CE, WRD tanks,
+ * A-Register Poramboke, AP 22A) load into this shape per pilot district.
  */
 const REGISTRY: Record<string, RestrictedOverlay[]> = {
   "TN:Sevilimedu:42/3B": [
@@ -25,8 +25,10 @@ const REGISTRY: Record<string, RestrictedOverlay[]> = {
   ],
 };
 
-export function lookupRestricted(c: Pick<CaseFile, "state" | "village" | "survey">): RestrictedOverlay[] {
-  return REGISTRY[`${c.state}:${c.village}:${c.survey}`] ?? [];
+/** Restricted overlays and where they came from; "not_checked" when no list covers this land. */
+export function lookupRestricted(c: Pick<CaseFile, "state" | "village" | "survey" | "demo">): { overlays: RestrictedOverlay[]; source: Source } {
+  if (!c.demo) return { overlays: [], source: "not_checked" };
+  return { overlays: REGISTRY[`${c.state}:${c.village}:${c.survey}`] ?? [], source: "demo" };
 }
 
 export const CLASS_LABEL: Record<LandClass, string> = {
@@ -72,7 +74,7 @@ export interface StatutoryAnalysis {
 export function analyseStatutory(c: CaseFile, loan: LoanTerms | null): StatutoryAnalysis {
   const flags: Flag[] = [];
   const rows: StatutoryRow[] = [];
-  const overlays = lookupRestricted(c);
+  const { overlays, source: registry } = lookupRestricted(c);
   const pattaEv: Evidence[] = c.patta?.evidence ?? [];
 
   // 1. Land classification: registry first, then the Patta's own class, then keywords in the text.
@@ -95,15 +97,49 @@ export function analyseStatutory(c: CaseFile, loan: LoanTerms | null): Statutory
       rule: CLASS_RULE[kind],
       evidence: f.evidence,
       inspect3D: "parcel",
+      source: f.overlapPct ? registry : "document",
       params: { kind, survey: c.survey, pct: f.overlapPct ?? 0, name: f.name },
     });
   }
+  const docClasses = [...found.entries()].filter(([, f]) => !f.overlapPct).map(([k]) => k);
   rows.push({
-    check: "Revenue classification",
-    finding: found.size ? [...found.keys()].map((k) => CLASS_LABEL[k]).join(" + ") : c.patta ? CLASS_LABEL[c.patta.classification] : "No restricted class detected",
-    rule: found.size ? [...found.keys()].map((k) => CLASS_RULE[k as Exclude<LandClass, "PRIVATE_PATTA">]).join(" ") : "Registry and Patta class checked",
-    status: found.size ? "critical" : "ok",
+    check: "Land class in your documents",
+    finding: docClasses.length ? docClasses.map((k) => CLASS_LABEL[k]).join(" + ") : c.patta ? CLASS_LABEL[c.patta.classification] : "No restricted class written in the papers",
+    rule: docClasses.length ? docClasses.map((k) => CLASS_RULE[k as Exclude<LandClass, "PRIVATE_PATTA">]).join(" ") : "Patta classification and land-class words in every page",
+    status: docClasses.length ? "critical" : "ok",
+    source: "document",
   });
+  if (registry === "not_checked") {
+    rows.push({
+      check: "Government-land lists",
+      finding: "Not checked: no official temple, tank, Poramboke or prohibited-land list is loaded for this village yet",
+      rule: "Check the A-Register / Adangal classification on the state land-records portal.",
+      status: "warn",
+      source: "not_checked",
+    });
+    if (!found.size)
+      flags.push({
+        id: "not-verified",
+        code: "NOT_VERIFIED",
+        severity: "warn",
+        agent: "statutory",
+        title: "Government-land status not yet verified",
+        detail: `Your papers do not mark Survey ${c.survey} as temple, tank, Poramboke or other Government land, but ClearPatta has no official list for this village yet. Confirm the classification on the state land-records portal before paying.`,
+        rule: "A private Patta does not by itself rule out a temple, tank or Government claim recorded in the A-Register / Adangal.",
+        evidence: [],
+        source: "not_checked",
+        params: { survey: c.survey },
+      });
+  } else {
+    const hits = overlays.map((o) => `${CLASS_LABEL[o.kind]} (${o.overlapPct}%)`);
+    rows.push({
+      check: "Government-land lists",
+      finding: hits.length ? hits.join(" + ") : "No restricted land listed for this survey",
+      rule: overlays.length ? overlays.map((o) => o.source).join("; ") : "Temple, tank and Poramboke lists for this village",
+      status: hits.length ? "critical" : "ok",
+      source: registry,
+    });
+  }
 
   // 2. Loan: disguised sale through a GPA, and interest above the state ceiling.
   const cap = INTEREST_CAP[c.state];
@@ -127,6 +163,7 @@ export function analyseStatutory(c: CaseFile, loan: LoanTerms | null): Statutory
       finding: loan.gpaRider ? `${loan.gpaIrrevocable ? "Irrevocable " : ""}GPA found${loan.saleOnDefault ? ", sale on default" : ""}` : "None found",
       rule: "Suraj Lamp (2011) 14 SCC 656",
       status: loan.gpaRider ? "critical" : "ok",
+      source: "document",
     });
 
     if (loan.ratePerMonthPct !== null) {
@@ -150,10 +187,11 @@ export function analyseStatutory(c: CaseFile, loan: LoanTerms | null): Statutory
         finding: `${ear.toFixed(1)}% (${loan.ratePerMonthPct}%/month${loan.compounding ? ", compounded" : ", simple"})`,
         rule: `${cap.act}: ceiling ${cap.capPa}% p.a.`,
         status: over ? (ear > 2 * cap.capPa ? "critical" : "warn") : "ok",
+        source: "document",
       });
     }
   } else {
-    rows.push({ check: "Loan / money-lending terms", finding: "No loan instrument in this packet", rule: cap.act, status: "ok" });
+    rows.push({ check: "Loan / money-lending terms", finding: "No loan instrument in this packet", rule: cap.act, status: "ok", source: "document" });
   }
 
   return { flags, rows, overlays };

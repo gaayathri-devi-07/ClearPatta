@@ -161,6 +161,8 @@ export function runAudit(input: CaseFile, engine: AuditResult["engine"] = "deter
     survey: c.survey,
     ulpin: c.ulpin,
     village: c.village,
+    district: c.district,
+    taluk: c.taluk,
     state: c.state,
     score,
     verdict,
@@ -168,6 +170,7 @@ export function runAudit(input: CaseFile, engine: AuditResult["engine"] = "deter
     telemetry,
     loan,
     graph: { nodes: title.nodes, edges: title.edges },
+    owners: title.owners,
     boundaries: title.boundaries,
     statutory: stat.rows,
     checklist,
@@ -182,6 +185,7 @@ export function runAudit(input: CaseFile, engine: AuditResult["engine"] = "deter
       overlays: stat.overlays,
     },
     engine,
+    demo: !!c.demo,
     generatedAt: new Date().toISOString(),
   };
 }

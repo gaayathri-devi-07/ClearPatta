@@ -96,6 +96,7 @@ const s1Ec = page("s1-ec", "EC", "Encumbrance Certificate (30-year)", "Registrat
 
 const scenario1: CaseFile = {
   id: "s1",
+  demo: true,
   title: "Temple Buffer Land + Disguised GPA Loan Trap",
   state: "TN",
   district: "Kancheepuram",
@@ -182,6 +183,7 @@ const s2Ec = page("s2-ec", "EC", "Encumbrance Certificate (30-year)", "Registrat
 
 const scenario2: CaseFile = {
   id: "s2",
+  demo: true,
   title: "Unpartitioned Ancestral Land & Mutation Gap",
   state: "TN",
   district: "Chengalpattu",
@@ -290,6 +292,7 @@ const s3Ec = page("s3-ec", "EC", "Nil-Encumbrance EC (30-year)", "Registration D
 
 const scenario3: CaseFile = {
   id: "s3",
+  demo: true,
   title: "Verified 30-Year Clean Title Chain",
   state: "TN",
   district: "Kancheepuram",
