@@ -15,6 +15,7 @@ const DOC_TYPE: Record<string, string> = {
   GPA: "Loan-cum-GPA",
   DRAFT_SALE: "Draft Sale Deed",
   INHERITANCE: "Inheritance",
+  CANCELLATION: "Cancellation Deed",
 };
 
 function ParcelView({ r, p }: { r: AuditResult; p: ReturnType<typeof usePalette> }) {

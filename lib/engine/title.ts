@@ -1,4 +1,4 @@
-import type { BoundaryRow, CaseFile, Deed, Evidence, Flag, GraphEdge, GraphNode } from "../types";
+import type { BoundaryRow, CaseFile, Deed, Evidence, Flag, GraphEdge, GraphNode, OwnerRow } from "../types";
 import { jaroWinkler, nameSimilarity, NAME_MATCH_THRESHOLD, textSimilarity } from "./fuzzy";
 
 const EPS = 0.005;
@@ -41,6 +41,7 @@ export interface TitleAnalysis {
   edges: GraphEdge[];
   holdersNow: Map<string, number>;
   boundaries: BoundaryRow[];
+  owners: OwnerRow[];
   motherExtent: number;
   soldOutOfParent: number;
 }
@@ -53,7 +54,10 @@ const EDGE_TYPE: Record<Deed["type"], GraphEdge["type"]> = {
   PARTITION_UNREGISTERED: "INHERITED_BY",
   GPA: "GPA_GRANTED",
   DRAFT_SALE: "DRAFT_SALE",
+  CANCELLATION: "CANCELLED",
 };
+
+const docRef = (d: Deed) => (d.docNo ? `Doc. ${d.docNo} (${d.year})` : `the ${d.year} deed`);
 
 /**
  * Title-Graph & Lineage agent.
@@ -89,6 +93,29 @@ export function analyseTitle(c: CaseFile): TitleAnalysis {
   const sales: { extent: number; to: string[] }[] = [];
   let txSellers: string[] = [];
   let first = true;
+  // Who each person has already conveyed to, and how much each deed actually moved (for cancellations).
+  const conveyed = new Map<string, { deed: Deed; to: string[] }[]>();
+  const movedBy = new Map<string, { from: string[]; to: string[]; acres: number }>();
+  const owners: (Omit<OwnerRow, "aliases" | "holdsNow" | "name"> & { pid: string })[] = [];
+  /** Earlier sales by these sellers whose buyer still holds land: the second sale is a double sale. */
+  const priorSale = (sellers: string[]) =>
+    sellers.flatMap((id) => conveyed.get(id) ?? []).filter((p) => p.to.some((t) => (hold.get(t) ?? 0) > EPS));
+  const doubleSale = (d: Deed, prior: { deed: Deed; to: string[] }[]): Flag => {
+    const p = prior[prior.length - 1];
+    const firstBuyer = p.to.map((id) => idx.nodes.get(id)!.label).join(", ");
+    return {
+      id: `double-${d.id}`,
+      code: "DOUBLE_SALE",
+      severity: "critical",
+      agent: "graph",
+      title: `Double sale: ${d.from.join(", ")} already sold this land to ${firstBuyer} by ${docRef(p.deed)}`,
+      detail: `${d.from.join(", ")} conveyed Survey ${c.survey} to ${firstBuyer} by ${docRef(p.deed)}, then ${d.type === "DRAFT_SALE" ? "is offering it again" : "sold it again"} to ${d.to.join(", ")}${d.type === "DRAFT_SALE" ? "" : ` by ${docRef(d)}`}. The earlier registered buyer holds the title.`,
+      rule: "Transfer of Property Act 1882, s.48: between two transfers of the same property, the earlier one prevails.",
+      evidence: [...(p.deed.evidence ?? []), ...(d.evidence ?? [])],
+      inspect3D: "stack",
+      params: { seller: d.from.join(", "), firstBuyer, year: d.year },
+    };
+  };
 
   for (const d of events) {
     const from = d.from.map((n) => idx.resolve(n, d.year, "seller"));
@@ -99,7 +126,10 @@ export function analyseTitle(c: CaseFile): TitleAnalysis {
 
     if (first && d === mother) {
       // Mother deed: the grantor is the root of the 30-year window.
-      for (const f of from) add(f.id, d.extentAcres / from.length);
+      for (const f of from) {
+        add(f.id, d.extentAcres / from.length);
+        owners.push({ pid: f.id, how: "EARLIEST_ON_RECORD", from: [], year: d.year, acres: d.extentAcres / from.length });
+      }
       first = false;
     }
 
@@ -108,9 +138,26 @@ export function analyseTitle(c: CaseFile): TitleAnalysis {
     if (d.type === "INHERITANCE") {
       const share = held / Math.max(to.length, 1);
       for (const f of from) hold.set(f.id, 0);
-      for (const t of to) add(t.id, share);
+      for (const t of to) {
+        add(t.id, share);
+        if (share > EPS) owners.push({ pid: t.id, how: "INHERITANCE", from: d.from, year: d.year, acres: share });
+      }
+    } else if (d.type === "CANCELLATION") {
+      // A cancelled deed is undone: whatever it moved goes back to the original party.
+      const target = events.find((e) => e.docNo && e.docNo === d.cancelsDocNo && e !== d);
+      const m = target && movedBy.get(target.id);
+      if (m) {
+        const back = Math.min(m.acres, m.to.reduce((s, id) => s + (hold.get(id) ?? 0), 0));
+        for (const id of m.to) add(id, -back / m.to.length);
+        for (const id of m.from) add(id, back / m.from.length);
+        for (const id of m.from) conveyed.set(id, (conveyed.get(id) ?? []).filter((p) => p.deed !== target));
+      }
     } else if (d.type === "SALE" || d.type === "GIFT" || d.type === "RELEASE") {
-      if (held + EPS < d.extentAcres && d.type !== "RELEASE") {
+      const prior = held + EPS < d.extentAcres && d.type !== "RELEASE" ? priorSale(from.map((f) => f.id)) : [];
+      if (prior.length) {
+        broken = true;
+        flags.push(doubleSale(d, prior));
+      } else if (held + EPS < d.extentAcres && d.type !== "RELEASE") {
         broken = true;
         flags.push({
           id: `chain-${d.id}`,
@@ -127,7 +174,13 @@ export function analyseTitle(c: CaseFile): TitleAnalysis {
       }
       const moved = d.type === "RELEASE" ? held : Math.min(held, d.extentAcres);
       for (const f of from) add(f.id, -moved * ((hold.get(f.id) ?? 0) / Math.max(held, EPS)));
-      for (const t of to) add(t.id, moved / to.length);
+      for (const t of to) {
+        add(t.id, moved / to.length);
+        if (moved > EPS) owners.push({ pid: t.id, how: d.type, from: d.from, year: d.year, docNo: d.docNo, acres: moved / to.length, deedId: d.id });
+      }
+      movedBy.set(d.id, { from: from.map((f) => f.id), to: to.map((t) => t.id), acres: moved });
+      if (d.type !== "RELEASE" && moved > EPS)
+        for (const f of from) conveyed.set(f.id, [...(conveyed.get(f.id) ?? []), { deed: d, to: to.map((t) => t.id) }]);
       if (d !== mother && d.type === "SALE") sales.push({ extent: d.extentAcres, to: to.map((t) => t.id) });
     } else if (d.type === "DRAFT_SALE" && tx) {
       txSellers = from.map((f) => f.id);
@@ -136,7 +189,10 @@ export function analyseTitle(c: CaseFile): TitleAnalysis {
         broken = true;
         const heirIds = new Set(c.heirs.flatMap((h) => h.heirs.map((n) => idx.resolve(n, h.year, "heir").id)));
         const coHeirs = coHolders.filter(([id]) => heirIds.has(id)).map(([id]) => idx.nodes.get(id)!.label);
-        if (held < EPS) {
+        const prior = held < EPS ? priorSale(txSellers) : [];
+        if (prior.length) {
+          flags.push(doubleSale(d, prior));
+        } else if (held < EPS) {
           flags.push({
             id: `chain-${d.id}`,
             code: "CHAIN_BREAK",
@@ -260,8 +316,28 @@ export function analyseTitle(c: CaseFile): TitleAnalysis {
     }
   }
 
+  // Missing link at the start: the EC search must cover the full 30 years before today.
+  const thirtyBack = new Date().getFullYear() - 30;
+  if (c.ecFrom && c.ecFrom > thirtyBack) {
+    flags.push({
+      id: "ec-gap",
+      code: "EC_GAP",
+      severity: "warn",
+      agent: "graph",
+      title: `Encumbrance Certificate starts in ${c.ecFrom}, not ${thirtyBack}`,
+      detail: `${c.ecFrom - thirtyBack} year${c.ecFrom - thirtyBack > 1 ? "s" : ""} of the 30-year title search are missing. A sale, mortgage or court attachment in that period would not show up here.`,
+      rule: "Standard title-search practice and bank legal-opinion norms: Encumbrance Certificate for at least 30 years.",
+      evidence: [],
+      params: { from: c.ecFrom, need: thirtyBack },
+    });
+  }
+
   for (const [id, a] of hold) idx.nodes.get(id)!.holdingAcres = Math.round(a * 100) / 100;
-  return { flags, nodes: [...idx.nodes.values()], edges, holdersNow: hold, boundaries, motherExtent, soldOutOfParent };
+  const ownerRows: OwnerRow[] = owners.map(({ pid, ...o }) => {
+    const n = idx.nodes.get(pid)!;
+    return { ...o, name: n.label, aliases: n.aliases.filter((a) => a !== n.label), acres: Math.round(o.acres * 100) / 100, holdsNow: n.holdingAcres };
+  });
+  return { flags, nodes: [...idx.nodes.values()], edges, holdersNow: hold, boundaries, owners: ownerRows, motherExtent, soldOutOfParent };
 }
 
 export function evidenceOf(...e: (Evidence | undefined)[]): Evidence[] {

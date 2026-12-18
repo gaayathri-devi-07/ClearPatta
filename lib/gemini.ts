@@ -7,7 +7,7 @@ export const geminiEnabled = () => !!process.env.GEMINI_API_KEY;
 const MODEL = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 const KINDS = ["STAMP_PAPER", "PATTA", "EC", "MOTHER_DEED", "SALE_DEED", "DRAFT_DEED", "LEGAL_HEIR", "FMB", "UPLOAD"] as const;
-const DEED_TYPES = ["SALE", "GIFT", "RELEASE", "GPA", "DRAFT_SALE"] as const;
+const DEED_TYPES = ["SALE", "GIFT", "RELEASE", "GPA", "DRAFT_SALE", "CANCELLATION"] as const;
 const CLASSES = ["PRIVATE_PATTA", "POROMBOKE", "ANADEENAM", "HRCE_TEMPLE", "WAKF", "WATERBODY_BUFFER", "FOREST"] as const;
 const STATES = ["TN", "KA", "MH", "AP", "TS", "UP"] as const;
 
@@ -63,6 +63,7 @@ const SCHEMA: Schema = {
           extentAcres: num,
           registered: { type: Type.BOOLEAN },
           docNo: str,
+          cancelsDocNo: str,
           docIndex: int,
           lineIndex: int,
           boundaries: { type: Type.OBJECT, properties: { N: str, S: str, E: str, W: str } },
@@ -87,6 +88,7 @@ const SCHEMA: Schema = {
       },
     },
     transactionDeedIndex: int,
+    ecFromYear: int,
   },
 };
 
@@ -134,6 +136,7 @@ const Extracted = z.object({
         extentAcres: z.number().min(0).max(100000),
         registered: z.boolean(),
         docNo: S(60).optional(),
+        cancelsDocNo: S(60).optional(),
         docIndex: z.number().int().optional(),
         lineIndex: z.number().int().optional(),
         boundaries: z.object({ N: S(120), S: S(120), E: S(120), W: S(120) }).optional().catch(undefined),
@@ -156,6 +159,7 @@ const Extracted = z.object({
     .optional()
     .catch(null),
   transactionDeedIndex: z.number().int().catch(-1),
+  ecFromYear: year.optional().catch(undefined),
 });
 
 const PROMPT = `You are the Vision & Vernacular OCR agent and Entity & Clause Extraction agent of a land-title auditor for India.
@@ -163,7 +167,8 @@ The attached files are photos or PDFs of Indian land and loan documents (Patta/C
 Return exactly one entry in "documents" per attached file, in the same order.
 For every meaningful printed or handwritten line return: text exactly as written (original script), an English gloss when the line is not English, bbox as [ymin, xmin, ymax, xmax] normalised 0-1000 to the page, conf (0-1) for your reading, and handwritten=true for handwritten text.
 Never invent text you cannot see; lower conf instead. Copy any Aadhaar or phone number as written (it is masked downstream).
-Then extract the ownership facts: every transfer instrument as a deed (SALE, GIFT, RELEASE, GPA for power of attorney, DRAFT_SALE for an unregistered draft being considered), legal heirs, the Patta record with land classification, the survey number, village and state.
+Then extract the ownership facts: every transfer instrument as a deed (SALE, GIFT, RELEASE, GPA for power of attorney, DRAFT_SALE for an unregistered draft being considered, CANCELLATION with cancelsDocNo for a deed that cancels an earlier one), legal heirs, the Patta record with land classification, the survey number, village and state.
+Read every row of an Encumbrance Certificate as its own deed, with its document number and year, even when the same seller appears twice: repeated sales by one seller are evidence, never merge them. Keep names exactly as written, including initials and father's name. ecFromYear is the first year of the EC search period, if an EC is attached.
 docIndex/lineIndex point to the line that is the evidence. transactionDeedIndex is the index in deeds of the pending transaction the user is about to sign, or -1.
 Extents must be in acres (1 hectare = 2.4711 acres, 100 cents = 1 acre).`;
 
@@ -243,6 +248,7 @@ export async function extractWithGemini(
     survey: x.survey,
     registered: d.registered,
     docNo: d.docNo,
+    cancelsDocNo: d.cancelsDocNo,
     boundaries: d.boundaries,
     evidence: evFor(d.docIndex, d.lineIndex),
   }));
@@ -277,6 +283,7 @@ export async function extractWithGemini(
           }
         : undefined,
       transactionDeedId: deeds[x.transactionDeedIndex]?.id,
+      ecFrom: x.ecFromYear,
     },
   };
 }
